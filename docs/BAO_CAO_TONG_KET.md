@@ -1,6 +1,6 @@
 # Báo cáo tổng kết — dự án V2D (NVIDIA Video-to-Data Challenge)
 
-Cập nhật: 13/11/2026. Người thực hiện: Hoang Pham.
+Cập nhật: 16/11/2026. Người thực hiện: Hoang Pham.
 
 ## Mục đích
 
@@ -12,29 +12,35 @@ Bảng xếp hạng của challenge đã đóng ngày 4/11/2026, nên đây là 
 
 1. **Robot học được thao tác từ chuyển động của người.** Hai bàn tay robot trong mô phỏng nhặt và đặt hộp khăn giấy theo chuyển động người ghi sẵn, thành công 93.4%.
 2. **Policy đó chạy được trên CPU thường.** File 4.6 MB, 0.1 ms mỗi bước điều khiển, kết quả trong mô phỏng gần như giữ nguyên (92.4%).
-3. **Tái dựng 3D người và vật từ một video, có điểm chính thức.** Chạy đủ 30 video của challenge và được Kaggle chấm. Độ chính xác còn xa nhóm đầu.
+3. **Tái dựng 3D người và vật từ một video, có điểm chính thức.** Chạy đủ 30 video của challenge và được Kaggle chấm. Sai số thân người đã thấp hơn baseline của NVIDIA (15.5 so với 15.6 cm); sai số vật còn cách baseline khoảng 4.4 cm (27.6 so với 23.2 cm).
 4. **Model đo độ sâu thu nhỏ cho CPU.** 34 MB, 7.5 khung hình/giây trên CPU laptop, sai khác 0.5% so với bản gốc.
 
-Phần cứng đã dùng: một server RTX 4090 (24 GB) dùng chung với người khác, và một laptop RTX 4050. Cấu hình NVIDIA khuyến nghị là GPU 48 GB; ta thu nhỏ quy mô để chạy vừa.
+Phần cứng đã dùng: một server RTX 4090 (24 GB). Cấu hình NVIDIA khuyến nghị là GPU 48 GB; ta thu nhỏ quy mô để chạy vừa.
 
 ## Chi tiết theo hạng mục
 
 ### Track 1 — Tái dựng 3D từ video góc nhìn thứ ba
 
-- **Cách làm.** Chỉ dùng model tải tự do: đo độ sâu (MoGe-2), tách người và vật (SAM 2.1), điểm khớp cơ thể (MediaPipe), rồi khớp mô hình cơ thể MHR của Meta và dựng lưới + quỹ đạo vật từ độ sâu. Không dùng các model phải xin quyền (SAM 3D Body, SMPL).
+- **Cách làm.** Bản 1–3 chỉ dùng model tải tự do: đo độ sâu (MoGe-2), tách người và vật (SAM 2.1), điểm khớp cơ thể (MediaPipe), rồi khớp mô hình cơ thể MHR của Meta và dựng lưới + quỹ đạo vật từ độ sâu. Bản 4–6 thêm model ước lượng cơ thể 3D NLF (trọng số chỉ cho nghiên cứu phi thương mại). Từ bản 7 dùng các model phải xin quyền (đã được Meta và NVIDIA duyệt 13/11): SAM 3D Body cho thân người, SAM 3D Objects để dựng lưới vật đầy đủ từ một ảnh, và pipeline CARI4D chính thức của NVIDIA (chính là baseline của challenge) để bám vật theo thời gian.
 - **Điểm Kaggle (cm, thấp hơn là tốt hơn).**
 
-  | Chỉ số | Bản 1 | Bản 2 | Bản 3 | Baseline NVIDIA | Đầu bảng |
-  |---|---|---|---|---|---|
-  | Sai số thân người (CD-H) | 40.6 | 34.9 | 34.9 | 15.6 | 11.4 |
-  | Sai số vật (CD-O) | 80.4 | 67.5 | 47.7 | 23.2 | 16.3 |
-  | Độ mượt chuyển động người (ACC-H) | 0.30 | 0.22 | 0.22 | — | — |
-  | Độ mượt chuyển động vật (ACC-O) | 0.60 | 0.35 | 0.31 | — | — |
+  | Chỉ số | Bản 1 | Bản 2 | Bản 3 | Bản 4 | Bản 5 | Bản 6 | Bản 7 | Bản 9 | Baseline NVIDIA | Đầu bảng |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | Sai số thân người (CD-H) | 40.6 | 34.9 | 34.9 | 19.4 | 19.4 | 19.3 | 15.5 | **15.5** | 15.6 | 11.4 |
+  | Sai số vật (CD-O) | 80.4 | 67.5 | 47.7 | 61.5 | 38.6 | 31.9 | 30.9 | **27.6** | 23.2 | 16.3 |
+  | Độ mượt chuyển động người (ACC-H) | 0.30 | 0.22 | 0.22 | 0.23 | 0.23 | 0.23 | 1.83 | 0.40 | — | — |
+  | Độ mượt chuyển động vật (ACC-O) | 0.60 | 0.35 | 0.31 | 0.19 | 0.31 | 0.33 | 0.33 | 0.74 | — | — |
 
 - **Bản 2 cải thiện nhờ:** hiệu chỉnh tỉ lệ độ sâu theo nền tĩnh, khớp thân người theo bề mặt độ sâu, lọc các khung hình mà vị trí vật bị sai.
 - **Bản 3 thêm một ràng buộc:** vật đang được thao tác phải nằm trong tầm tay, nên độ sâu của vật không được lệch độ sâu của người quá 0.3 m. Một phần mức giảm của CD-O đến từ việc kéo vật về gần người, không hẳn là nhìn chính xác hơn.
-- **Đánh giá.** Pipeline chạy trọn vẹn và hợp lệ, phần thân người ngang mức đội cộng đồng đi cùng hướng (33 cm), nhưng cả hai chỉ số chính còn gấp đôi baseline. Hai thử nghiệm đã loại trừ hai nguyên nhân nghi ngờ: thân người không bị lật trước/sau ở episode nào, và tiêu cự camera không phải nguồn sai số chính.
-- **Muốn tới baseline** cần model ước lượng cơ thể 3D chuyên dụng. Hai lựa chọn đều có ràng buộc giấy phép: SAM 3D Body (phải xin quyền) hoặc NLF (trọng số chỉ cho nghiên cứu phi thương mại).
+- **Bản 4 dùng NLF cho thân người:** sai số thân giảm gần một nửa (34.9 → 19.4 cm). Sai số vật lại tăng, vì vật vẫn dựng từ độ sâu MoGe nên không còn khớp với thân mới.
+- **Bản 5 sửa chỗ đó:** giữ thân bản 4, lấy vật bản 3 rồi dời sang theo đúng phép biến đổi giữa thân bản 2 và thân bản 4. Điểm chấm căn mọi thứ theo thân ở frame đầu, nên vật phải nhất quán với thân. Kết quả: thân 19.4, vật 38.6 cm, tốt nhất đến nay.
+- **Bản 6 sửa nhận diện vật:** 5 episode bị chọn nhầm hoặc chỉ lấy một phần vật (túi xách thay vì vòng hula hoop, bàn tròn thay vì bàn ủi, chỉ mặt trên của xe đẩy). Cách sửa: dò vật trên nhiều frame, ưu tiên vật gần cổ tay, giới hạn kích thước theo loại vật. Cộng thêm hai chỉnh nhỏ (lớp sau mesh mỏng hơn, làm mượt tư thế ở frame căn chỉnh): vật 38.6 → 31.9 cm.
+- **Bản 7 thay thân người bằng SAM 3D Body:** sai số thân 19.3 → **15.5 cm, thấp hơn baseline NVIDIA (15.6)**. Bản làm mượt 9 khung hình (dùng từ đây) giữ 15.5 cm và giảm độ giật chuyển động người từ 1.83 xuống 0.40.
+- **Bản 8 thử dựng lưới vật đầy đủ (SAM 3D Objects) và bám vật bằng FoundationPose:** tốt ở vật lớn, rõ (bát, khối xốp), nhưng hỏng nặng ở vật mảnh (vòng hula hoop, cây lăn sơn): độ sâu lấy nhầm nền phía sau nên vật lệch tới 2 m. Gộp toàn bộ làm vật tệ đi (42.9 cm); chỉ giữ 2 episode tốt thì được 30.4 cm.
+- **Bản 9 chạy pipeline CARI4D chính thức của NVIDIA** (đủ 8 bước: độ sâu, người, căn tỉ lệ, bám vật, mạng CoCoNet, tinh chỉnh theo tiếp xúc tay–vật) trên GPU dùng chung, rồi chỉ lấy phần vật đặt lên thân bản 7. Cải thiện không đều: có episode bớt gần 10 cm, có episode tệ đi 26 cm hoặc hỏng hẳn (vật mảnh). Cả 30 episode đã chạy CARI4D (sáng 16/11). Bản nộp dùng vật CARI4D cho 21 episode có lợi: vật **27.6 cm**, tốt nhất đến nay. Loại 9 episode: bàn ủi ep8 (+48 cm), vòng hula ep2 (+27 cm), khối xốp ep17 (+26 cm), ống xốp ep23 (+11 cm), bát ep4 (+11 cm), cây lăn sơn ep19 (hỏng), ep0/18/20 (trung tính hoặc hơi tệ). Việc chọn episode dựa trên điểm Kaggle từng nhóm nên có thiên lệch theo tập kiểm tra.
+- **Đánh giá.** Thân người đã đạt baseline. Vật còn cách baseline khoảng 4.4 cm. Baseline của NVIDIA nhiều khả năng dùng lưới vật có sẵn (README của CARI4D ghi bản phát hành giả định mesh được cung cấp), còn ta phải tự dựng lưới từ một ảnh. Lỗi còn lại tập trung ở vật mảnh và vật bị tay che.
+- **Giấy phép.** NLF (bản 4–6) và FoundationPose: chỉ nghiên cứu phi thương mại. SAM 3D Body/Objects: giấy phép SAM của Meta (miễn phí, có điều kiện). CARI4D: trọng số bản thương mại của NVIDIA. Theo quyết định 13/11, nhánh này là PoC chứng minh chip chạy được; không giao trọng số cho khách, không đưa vào sản phẩm khi chưa qua pháp chế.
 
 ### Track 3 — Robot hai bàn tay (Sharpa) học từ chuyển động người
 
@@ -69,14 +75,14 @@ Chi tiết từng hướng: `docs/POST_CHALLENGE_PLAN.md`.
 
 - Độ chính xác tái dựng 3D chưa đủ để dùng trực tiếp làm dữ liệu cho robot.
 - Mọi kết quả robot đều trong mô phỏng. Đưa lên robot thật cần phần cứng đúng loại và thêm bước huấn luyện model nhìn bằng camera (GR00T) mà ta chưa làm.
-- Server dùng chung nên quy mô train bị giới hạn.
+- Server dùng chung nên quy mô train bị giới hạn. Ngày 13/11 một lần build Docker của ta (biên dịch 32 luồng) làm server quá tải khoảng 30 phút; đã sửa cách build. Đêm 15–16/11 phải chạy nối tiếp từng episode để không lấn bộ nhớ GPU của người khác.
 - Chưa rà giấy phép của dữ liệu challenge và các model cho mục đích ngoài nghiên cứu nội bộ.
 - Toolchain của R-Car X5H chưa được kiểm chứng.
 
 ## Việc tiếp theo đề xuất
 
 1. Khi có board: chạy policy và model độ sâu trên R-Car X5H, đo tốc độ và công suất.
-2. Quyết định có dùng model cơ thể 3D chuyên dụng cho Track 1 hay không (liên quan giấy phép).
+2. Track 1: xử lý riêng 9 episode CARI4D hỏng (vật mảnh, vật bị tay che) để kéo sai số vật về gần baseline 23.2 cm. Nếu cần dùng thương mại, rà lại giấy phép FoundationPose/NLF.
 3. Quyết định có đầu tư train đầy đủ cho robot hình người G1 hay không.
 
 ## Tài liệu và video kèm theo

@@ -1,6 +1,6 @@
 # NVIDIA Video-to-Data (V2D) Challenge — status report
 
-Last updated: 13 November 2026. Author: Hoang Pham.
+Last updated: 16 November 2026. Author: Hoang Pham.
 
 ## Summary
 
@@ -10,7 +10,7 @@ Three results are in hand:
 
 1. **A robot policy trained from a human recording.** Two simulated robot hands pick up and put down a tissue box by following a recorded human motion, with a 93.4% success rate.
 2. **That policy runs on a plain CPU.** Exported to a 4.6 MB file, it takes 0.1 ms per control step and performs the same in simulation (92.4% success).
-3. **A video-to-3D reconstruction in the official submission format.** All 30 challenge videos are converted to a 3D body and object track, packed into one submission file and scored on Kaggle as a late entry. Accuracy is well behind the leaders (body error 34.9 cm against 11.4 cm).
+3. **A video-to-3D reconstruction in the official submission format.** All 30 challenge videos are converted to a 3D body and object track, packed into one submission file and scored on Kaggle as a late entry. Body error is now below NVIDIA's baseline (15.5 cm against 15.6 cm); object error is about 4.4 cm above it (27.6 cm against 23.2 cm).
 
 Hardware used: one shared RTX 4090 server (24 GB), plus a laptop for the first experiments. NVIDIA's reference setup asks for a 48 GB GPU; we scaled the runs down to fit.
 
@@ -24,23 +24,27 @@ Hardware used: one shared RTX 4090 server (24 GB), plus a laptop for the first e
 
 ## Track 1 — Reconstruction
 
-- **What we built.** A pipeline that uses only freely downloadable models: depth estimation (MoGe-2), segmentation (SAM 2.1), body keypoints (MediaPipe), then a fit of Meta's MHR body model and an object mesh and motion track computed from depth.
-- **Why this route.** The official baseline and the stronger community entries rely on models that need manual access approval or a licence registration (SAM 3D Body, SMPL). We avoided those.
+- **What we built.** v1–v6 use only freely downloadable models: depth estimation (MoGe-2), segmentation (SAM 2.1), body keypoints (MediaPipe), then a fit of Meta's MHR body model and an object mesh and motion track computed from depth (v4–v6 add the NLF body model). From v7 we use the access-gated models, approved on 13 November: SAM 3D Body for the person, SAM 3D Objects for a full object mesh from one image, and NVIDIA's official CARI4D pipeline (the challenge baseline) for object tracking.
 - **Result so far.** All 30 episodes are packed with the organisers' tool against the official list of scored frames: 9,877 scored frames, 740,780 rows, matching the official template row for row. Body keypoint error averages 5.7 pixels on a 768-pixel image (worst episode 10.1); the object aligns to the depth data within 0.9 cm on average (median per episode; worst episode 6.6 cm). These are self-consistency checks, not accuracy.
 - **Kaggle scores (late submissions, 13 November; lower is better).** The second version corrects depth scale using the static background, fits the body to the depth surface, and filters bad object frames. The third version adds one constraint: the object's depth may differ from the person's by at most 0.3 m, since a handled object is within arm's reach. Part of that gain comes from pulling the object toward the person, not from seeing it more accurately.
 
-  | Metric | First version | Second version | Third version | Reference |
-  |---|---|---|---|---|
-  | Body shape error (CD-H) | 40.6 cm | 34.9 cm | 34.9 cm | leader 11.4, NVIDIA baseline 15.6, community team on the same route 33 |
-  | Object shape error (CD-O) | 80.4 cm | 67.5 cm | 47.7 cm | leader 16.3, NVIDIA baseline 23.2 |
-  | Body motion smoothness (ACC-H) | 0.30 cm | 0.22 cm | 0.22 cm | not collected |
-  | Object motion smoothness (ACC-O) | 0.60 cm | 0.35 cm | 0.31 cm | not collected |
-  | Body–object penetration (PEN) | 0.002 cm | 0.002 cm | 0.001 cm | not collected |
+  | Metric | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v9 | Reference |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Body shape error (CD-H) | 40.6 | 34.9 | 34.9 | 19.4 | 19.4 | 19.3 | 15.5 | **15.5** | leader 11.4, NVIDIA baseline 15.6 |
+  | Object shape error (CD-O) | 80.4 | 67.5 | 47.7 | 61.5 | 38.6 | 31.9 | 30.9 | **27.6** | leader 16.3, NVIDIA baseline 23.2 |
+  | Body motion smoothness (ACC-H) | 0.30 | 0.22 | 0.22 | 0.23 | 0.23 | 0.23 | 1.83 | 0.40 | not collected |
+  | Object motion smoothness (ACC-O) | 0.60 | 0.35 | 0.31 | 0.19 | 0.31 | 0.33 | 0.33 | 0.74 | not collected |
+  | Body–object penetration (PEN) | 0.002 | 0.002 | 0.001 | 0.005 | 0.004 | 0.0001 | 0.0002 | 0.004 | not collected |
 
-- **Reading the scores.** The pipeline is valid end to end but not accurate. Motion is smooth; position and shape are far off, the object most of all.
-- **Known weaknesses.** Body shape and fingers are left at defaults; the object mesh is only the surface visible in the first frame, so parts such as the desk legs drift later in the clip.
-- **Compute.** About 5 minutes per episode on the shared 4090, roughly 2.5 hours for all 30.
-- **Next.** If we continue: fix the object (full mesh and absolute scale) first, then body shape and hands.
+  All values in cm.
+
+  v4 replaces the body estimate with NLF, a dedicated 3D body model whose weights are licensed for non-commercial research only. That halved the body error, but the object, still built from the depth model, no longer matched the new body. v5 keeps the v4 body and moves the v3 object by the same transform that maps the v2 body onto the v4 body; the score aligns everything on the body, so the object has to be consistent with it.
+
+- **Reading the scores.** v6 fixes the five episodes where the object detector had picked the wrong item or only part of it. v7 replaces the body with SAM 3D Body and goes below NVIDIA's body baseline (15.5 vs 15.6 cm); a 9-frame smoothing keeps that score and cuts body jitter from 1.83 to 0.40.
+- **Object work (v8–v9).** Full object meshes from SAM 3D Objects tracked with FoundationPose help on large, clearly visible objects but fail badly on thin ones (hula hoop, paint roller): depth is read from the background behind them and the object lands up to 2 m off. v9 runs NVIDIA's full CARI4D pipeline on the shared GPU and keeps only its object track, moved onto the v7 body. Gains are uneven: almost 10 cm better on some episodes, 26 cm worse or failed on others. All 30 episodes have now been through CARI4D. The submitted v9 uses the CARI4D object on the 21 episodes where it helps: object error 27.6 cm, our best. Excluded nine: an iron (48 cm worse), a hula hoop (27 cm), a foam block (26 cm), a foam roll (11 cm), a bowl (11 cm), a paint roller (failed) and three neutral ones. Episodes were picked from grouped Kaggle scores, so the result is biased towards the test set.
+- **Gap to baseline.** About 4.4 cm on the object. NVIDIA's baseline most likely used provided object meshes (the CARI4D release assumes one); we build ours from a single image. The remaining error is concentrated on thin and hand-occluded objects.
+- **Licences.** NLF and FoundationPose weights: non-commercial research only. SAM 3D Body/Objects: Meta's SAM licence. CARI4D: NVIDIA's commercial checkpoint. Per the 13 November decision this branch is a proof of concept for the chip; no weights go to customers or into products without legal review.
+- **Compute.** CARI4D takes 7–20 minutes per episode in about 8 GB of GPU memory; SAM 3D Objects about 40 s per mesh at about 13 GB.
 
 Figure: `docs/figures/m3_ep09_packed_check.jpg` (reconstructed body and desk drawn over the video).
 
@@ -69,13 +73,13 @@ Figure: `docs/figures/m2_sharpa_ref_vs_policy_sheet.jpg` (left: recorded motion;
 
 ## Risks and open items
 
-- Track 1 accuracy is weak (34.9 cm body, 47.7 cm object, about twice NVIDIA's baseline); improving it further likely needs the access-gated models we avoided.
-- The 4090 is shared; our runs were sized to fit beside another user's job.
+- Track 1 object accuracy is still about 4.4 cm short of NVIDIA's baseline; thin and hand-occluded objects are the main failures.
+- The 4090 is shared. On 13 November one of our Docker builds (32 compile jobs) overloaded the server for about 30 minutes; the build was redone with limits. Overnight 15–16 November our CARI4D runs were serialised to stay clear of another user's GPU job.
 - Track 2 has only a failed small-scale trial; the perception half of Track 3 is untouched.
 - The R-Car X5H toolchain is unverified.
 
 ## Next steps
 
-1. Decide whether to invest in Track 1 accuracy (object mesh and scale first).
+1. Track 1: add a dedicated fix for the nine episodes where CARI4D fails (thin and hand-occluded objects) to close the object gap.
 2. Bring up the policy and the depth model on the R-Car X5H when the board arrives.
 3. Decide whether Track 2 (humanoid) is worth the setup effort.

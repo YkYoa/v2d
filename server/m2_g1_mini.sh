@@ -4,7 +4,7 @@
 # Công thức đầy đủ của NVIDIA: 2048 world, 350M step, replay 10M. Ở đây co curriculum về đúng STEPS và thu nhỏ replay cho vừa GPU dùng chung.
 # Cần nvidia-curand trong venv (ONNX Runtime CUDA cho SONIC) và LD_LIBRARY_PATH trỏ vào nvidia/*/lib.
 set -euo pipefail
-WORK="${SERVER_WORKDIR:-/data2/huyhoang/v2d}"; REPO="$WORK/video_to_data"
+WORK="${SERVER_WORKDIR:-/home/hoangpham/v2d}"; REPO="$WORK/video_to_data"
 cd "$REPO/robotic_grounding/flash_chord"; . .venv/bin/activate
 export LD_LIBRARY_PATH="$(ls -d "$PWD"/.venv/lib/python3.11/site-packages/nvidia/*/lib | tr '\n' ':')${LD_LIBRARY_PATH:-}"
 WORLDS="${WORLDS:-256}"; STEPS="${STEPS:-20000000}"; OUT="${OUT:-g1_mini}"

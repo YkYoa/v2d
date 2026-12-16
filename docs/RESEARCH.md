@@ -81,3 +81,11 @@ Nguồn: `leaderboard.json` của https://github.com/MVerghese/v2d-leaderboard-d
 - **Track 2 (T1 / T2 / T3 AUC):** 1) Rice RobotPI Lab — 0.949 / 0.823 / 0.616 (MPPE T1 0.84 cm); 2) MBZUAI-RCL Group — 0.931 / 0.714 / 0.469; 3) Izus_systems (T1, T2) — 0.890 / 0.644; domoarigato hạng 3 ở T3 (0.409).
 - **Track 3 (chưa đối chiếu file gốc):** 1) richchentw — AUC 0.985, MPPE 0.60 cm; 2) DDD — 0.953; 3) Zihao Guo — 0.935.
 - Chưa tìm thấy repo/báo cáo công khai của các đội đứng đầu. Repo Track 2 khác có mô tả phương pháp: https://github.com/Rongxuan-Zhou/v2d-track2-robotic-grounding (Maniphys Lab: mỗi episode một policy FlashCHORD + reward hướng vật), https://github.com/isyed/v2d-technical-reports (báo cáo 2 trang Track 1, 2).
+
+## FORM-HOI (NVIDIA, công bố 12/2026) — tra 2026-12-15
+- Dataset HOI đa góc: dự án 43.6 h / 50 người / 96 vật; bản phát hành HF `nvidia/form-hoi` v0.1.0: 4,135 episode, ~29.1 h, 61 vật, 22 người, **~4.5 TB**. 4 camera stereo đã hiệu chỉnh: RGB 1536×1152 MP4, depth 768×576 HDF5, mask người/vật; người = tham số SOMA + MHR; vật = mesh metric `output_aligned.glb` + pose 6DoF/frame + symmetry; ground_plane, failure_segments.
+- Giấy phép **CC BY 4.0, dùng thương mại được**; **gated** (user tự đăng nhập HF và chấp nhận điều kiện — không chấp nhận hộ).
+- **Không** kèm code pipeline markerless (SAM3D-Body + FoundationStereo + FoundationPose) hay checkpoint CARI4D huấn luyện trên FORM-HOI.
+- Số báo cáo: CARI4D trên InterCap, Chamfer kết hợp 12.88 → 10.64 cm khi thêm FORM-HOI (−17%); InterDiff 16.63 → 11.86 cm; CHORD có reference 78.3% vs 10.7% không reference.
+- Đội Track 1 hạng 1 (Rice RobotPI) dùng mạng thời gian huấn luyện trên FORM-HOI để sửa SAM 3D Body; hạng 2 fine-tune trên FORM-HOI. Track 3 không đội nào nhắc FORM-HOI.
+- Nguồn: https://huggingface.co/datasets/nvidia/form-hoi · https://nvidia-isaac.github.io/FORM-HOI/ · https://arxiv.org/abs/2612.15683 · https://nvlabs.github.io/CARI4D/

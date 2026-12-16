@@ -20,7 +20,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True); ap.add_argument("--runs", required=True); ap.add_argument("--model", required=True)
     ap.add_argument("--a", required=True); ap.add_argument("-o", "--out", required=True)
-    ap.add_argument("--rot-identity", action="store_true"); ap.add_argument("--obj-b", type=float, default=None); ap.add_argument("--obj-clamp", type=float, default=None)
+    ap.add_argument("--fit-name", default="mhr_fit.npz"); ap.add_argument("--obj-shift", type=float, default=0.0); ap.add_argument("--rot-identity", action="store_true"); ap.add_argument("--obj-b", type=float, default=None); ap.add_argument("--obj-clamp", type=float, default=None)
     ap.add_argument("--meta", default="data/v2d_challenge/track_1/meta/episodes_metadata.jsonl")
     a = ap.parse_args()
     cams = {json.loads(l)["episode_index"]: json.loads(l)["camera"].split("_")[0] for l in open(a.meta)}
@@ -37,12 +37,12 @@ def main():
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     for f in sorted(Path(a.src).glob("episode_*.npz")):
         e = int(f.stem.split("_")[1]); d = dict(np.load(f)); s = amap[cams[e]] if amap else float(a.a)
-        z = np.load(Path(a.runs) / f"ep{e:02d}" / "mhr_fit.npz")["joints"][: len(d["pose"]), 1, 2]
+        z = np.load(Path(a.runs) / f"ep{e:02d}" / a.fit_name)["joints"][: len(d["pose"]), 1, 2]
         dcam = np.zeros((len(z), 3)); dcam[:, 2] = (s - 1.0) * z
         d["pose"] = d["pose"].copy(); d["pose"][:, :3] += (dcam @ Minv.T).astype(np.float32)
         d["object_translation"] = d["object_translation"].copy(); d["object_translation"][:, 2] *= s
         if a.obj_b is not None:        # kéo độ sâu vật về phía độ sâu người dọc theo tia nhìn: z' = z_người + b·(z_vật − z_người)
-            t = d["object_translation"]; zh = z * s; dz = a.obj_b * (t[:, 2] - zh)
+            t = d["object_translation"]; zh = z * s + a.obj_shift; dz = a.obj_b * (t[:, 2] - zh)
             if a.obj_clamp is not None:
                 dz = np.clip(dz, -a.obj_clamp, a.obj_clamp)
             zn = zh + dz

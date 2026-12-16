@@ -20,23 +20,34 @@ Video điện thoại (hai tay nhấc một cái hộp) → quỹ đạo tay + h
 
 ```bash
 # 0) copy video lên server
-scp my_clip.mp4 $SSH_USER@$SSH_HOST:/data2/huyhoang/v2d/data/phone/
+scp my_clip.mp4 $SSH_USER@$SSH_HOST:/home/hoangpham/v2d/data/phone/
 
 # 1) perception → recon.npz + overlay.mp4 (venv m3: torch, MoGe, SAM2, MediaPipe), ~2 phút cho 130 frame
-cd /data2/huyhoang/v2d
-HF_HOME=/data2/huyhoang/hf_cache m3/.venv/bin/python phone_demo/hands_object_from_video.py \
+cd /home/hoangpham/v2d
+HF_HOME=/home/hoangpham/hf_cache m3/.venv/bin/python phone_demo/hands_object_from_video.py \
   --video data/phone/my_clip.mp4 --object "a cardboard box" --box-size 0.22 0.13 0.11 --stride 3 \
   --out outputs/phone_demo/my_clip_recon
 #    → XEM outputs/phone_demo/my_clip_recon/overlay.mp4: khung vàng phải bám hộp, khung đỏ = tay phải, xanh = tay trái
 
 # 2) retarget → render tham chiếu → train (~45–90 phút) → đánh giá → render policy (venv FlashCHORD)
-SEQ=my_clip RECON=/data2/huyhoang/v2d/outputs/phone_demo/my_clip_recon/recon.npz bash phone_demo.sh retarget
+SEQ=my_clip RECON=/home/hoangpham/v2d/outputs/phone_demo/my_clip_recon/recon.npz bash phone_demo.sh retarget
 SEQ=my_clip bash phone_demo.sh replay        # → outputs/phone_demo/my_clip/reference.mp4: XEM trước khi train
 SEQ=my_clip nohup setsid bash -c "bash phone_demo.sh train && bash phone_demo.sh eval && bash phone_demo.sh render" \
   > outputs/phone_demo/my_clip.log 2>&1 &
 ```
 
 `SEQ` phải là tên mới (không trùng `tissue_box_simple` hay vật có sẵn).
+
+Tuỳ chọn perception khi overlay sai (thêm 16/11 khi chạy clip tự quay):
+
+| Triệu chứng trên overlay / report | Tuỳ chọn |
+|---|---|
+| Chỉ một tay, nhưng bị gán nhầm bên | `--only-hand right` (hoặc `left`) |
+| Hai tay bị đảo màu đỏ/xanh | `--right-on right` (tay phải = bên phải ảnh) hoặc `left` |
+| `metric_scale_from_box` khác xa `metric_scale_from_extent`, khung hộp to/nhỏ hơn hộp thật | `--metric-scale <metric_scale_from_extent>` |
+| Hộp nằm dẹt nhưng khung vàng đứng nghiêng | `--box-up-axis 2` (trục thứ 3 của `--box-size` hướng lên) |
+
+Render tham chiếu: bước `replay` mặc định dùng gain VOC k_ang 2500 / d_ang 100 (bản gốc 10000 / 200 làm nổ mô phỏng với hộp dẹt, khiến tay và hộp biến mất giữa clip). Ghi đè bằng `REPLAY_ARGS="..."`. Chỉ ảnh hưởng video tham chiếu, không ảnh hưởng train.
 
 ## Đọc báo cáo
 

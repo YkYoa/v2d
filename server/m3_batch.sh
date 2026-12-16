@@ -3,8 +3,8 @@
 #   nohup setsid bash m3_batch.sh > outputs/batch.log 2>&1 &
 # Mỗi episode lỗi thì ghi FAIL và đi tiếp; xong mỗi episode xoá point map MoGe (~2.5 GB/episode) để đỡ đĩa.
 set -uo pipefail
-M3="${SERVER_WORKDIR:-/data2/huyhoang/v2d}/m3"; cd "$M3"; . .venv/bin/activate
-export HF_HOME="${HF_HOME:-/data2/huyhoang/hf_cache}"
+M3="${SERVER_WORKDIR:-/home/hoangpham/v2d}/m3"; cd "$M3"; . .venv/bin/activate
+export HF_HOME="${HF_HOME:-/home/hoangpham/hf_cache}"
 SAMPLE="${SAMPLE:-$M3/data/track_1_sample_submission.parquet}"
 COMMIT_URL="${COMMIT_URL:-https://github.com/local/check/commit/0000000000000000000000000000000000000000}"
 hf download nvidia/video_to_data_challenge --repo-type dataset --include "track_1/videos/*" --local-dir data/v2d_challenge >/dev/null

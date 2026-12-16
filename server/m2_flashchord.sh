@@ -2,9 +2,9 @@
 # M2 — chạy TRÊN SERVER 4090: FlashCHORD replay → train mini → evaluate. Dùng: bash server/m2_flashchord.sh [replay|train|eval|all]
 set -euo pipefail
 STEP="${1:-all}"
-WORK="${SERVER_WORKDIR:-/data2/huyhoang/v2d}"
+WORK="${SERVER_WORKDIR:-/home/hoangpham/v2d}"
 # server lab: không có sudo → uv/git-lfs nằm trong tools/, cache uv để ở /data2 (ổ / gần đầy)
-export PATH="/data2/huyhoang/tools:$PATH" UV_CACHE_DIR="${UV_CACHE_DIR:-/data2/huyhoang/uv_cache}" UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-/data2/huyhoang/uv_python}"
+export PATH="/home/hoangpham/tools:$PATH" UV_CACHE_DIR="${UV_CACHE_DIR:-/home/hoangpham/uv_cache}" UV_PYTHON_INSTALL_DIR="${UV_PYTHON_INSTALL_DIR:-/home/hoangpham/uv_python}"
 REPO="$WORK/video_to_data"; FC="$REPO/robotic_grounding/flash_chord"
 STEPS="${STEPS:-5000000}"         # mini: 5M env step (full = 250M, cần 46 GB trống)
 OUT="${OUT:-sharpa_mini}"

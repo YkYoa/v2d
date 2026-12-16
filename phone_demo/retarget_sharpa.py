@@ -38,7 +38,7 @@ from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Rot
 
 SIDES = ("right", "left")
-DEFAULT_XML_DIR = ("/data2/huyhoang/v2d/video_to_data/robotic_grounding/source/robotic_grounding/robotic_grounding/"
+DEFAULT_XML_DIR = ("/home/hoangpham/v2d/video_to_data/robotic_grounding/source/robotic_grounding/robotic_grounding/"
                    "assets/xmls/sharpawave")
 # (frame robot, chỉ số keypoint, trọng số vị trí) — cùng bảng với SHARPA_TO_MANO_MAPPING của NVIDIA; thứ tự 21 khớp MANO = MediaPipe
 TASKS = [("hand_C_MC", 0, 0.2), ("thumb_MCP_VL_site", 2, 0.1), ("thumb_tip_site", 4, 1.0),
@@ -172,8 +172,10 @@ class Hand:
         return out
 
 
-def fill_and_smooth(kp: np.ndarray, window: int):
-    """Nội suy khoảng trống (NaN) theo thời gian rồi làm mượt Savitzky–Golay. Trả (kp, tỉ lệ frame có dữ liệu)."""
+def fill_and_smooth(kp: np.ndarray, window: int, retreat: np.ndarray | None = None, ramp: int = 8):
+    """Nội suy khoảng trống (NaN) theo thời gian rồi làm mượt Savitzky–Golay. Trả (kp, tỉ lệ frame có dữ liệu).
+    retreat [3] (m): khoảng trống ĐẦU / CUỐI clip (tay chưa vào / đã rời khung) không giữ nguyên tư thế frame thấy
+    đầu / cuối, mà cho tay đi vào từ (rút ra tới) tư thế đó + retreat, theo smoothstep trong `ramp` frame sát mép."""
     T = len(kp); ok = np.isfinite(kp).all((1, 2)); frac = float(ok.mean())
     if ok.sum() < 2:
         return None, frac
@@ -181,6 +183,12 @@ def fill_and_smooth(kp: np.ndarray, window: int):
     for j in range(kp.shape[1]):
         for c in range(3):
             out[:, j, c] = np.interp(np.arange(T), idx, kp[idx, j, c])
+    if retreat is not None:
+        t0, t1 = idx[0], idx[-1]
+        for t in range(T):
+            gap = t0 - t if t < t0 else (t - t1 if t > t1 else 0)
+            if gap:
+                u = min(gap / ramp, 1.0); out[t] += (u * u * (3 - 2 * u)) * retreat
     w = min(window, T - (1 - T % 2)); w -= 1 - w % 2
     if w >= 5:
         out = savgol_filter(out, w, 2, axis=0, mode="nearest")
@@ -213,12 +221,19 @@ class Surface:
     """Bề mặt vật lấy mẫu dày + KD-tree (hệ toạ độ của vật) để tìm điểm gần nhất và pháp tuyến hướng ra ngoài."""
 
     def __init__(self, mesh: trimesh.Trimesh, n=40000, seed=0):
-        pts, fid = trimesh.sample.sample_surface(mesh, n, seed=seed)
-        self.p = np.asarray(pts); self.n = np.array(mesh.face_normals)[fid]
+        # Hướng pháp tuyến: sửa winding cho nhất quán rồi chọn MỘT dấu chung theo đa số diện tích (mặt hướng ra xa tâm).
+        # Trước 17/11 lật TỪNG mặt cho hướng ra xa tâm hộp bao → sai với vật rỗng (nồi, cốc): thành trong lòng nồi bị lật,
+        # ngón nằm trong lòng nồi bị tính là "chui vào vật" (t3ep41: 37 % frame > 1 cm, sâu 9 cm) và bị đẩy ra sai.
+        m = trimesh.Trimesh(mesh.vertices, mesh.faces, process=True); m.merge_vertices(merge_tex=True, merge_norm=True)
+        trimesh.repair.fix_normals(m, multibody=True)
+        fc = m.triangles_center - m.bounding_box.centroid
+        if np.sum(m.area_faces * np.einsum("ij,ij->i", m.face_normals, fc)) < 0:
+            m.invert()
+        pts, fid = trimesh.sample.sample_surface(m, n, seed=seed)
+        self.p = np.asarray(pts); self.n = np.array(m.face_normals)[fid]
         ok = np.abs(np.linalg.norm(self.n, axis=1) - 1.0) < 1e-3                         # mặt suy biến → pháp tuyến 0, bỏ
         self.p, self.n = self.p[ok], self.n[ok]; self.n /= np.linalg.norm(self.n, axis=1, keepdims=True)
-        out = np.einsum("ij,ij->i", self.n, self.p - mesh.bounding_box.centroid) < 0     # mesh quét có thể lộn mặt → ép hướng ra
-        self.n[out] *= -1; self.tree = cKDTree(self.p)
+        self.tree = cKDTree(self.p)
 
     def signed_distance(self, pts_w, obj_pos, obj_wxyz, with_normal=False):
         """Khoảng cách có dấu tới bề mặt (âm = nằm trong vật; đúng với vật lồi). pts_w [T,K,3] → [T,K] (+ pháp tuyến ra ngoài, hệ thế giới)."""
@@ -291,8 +306,33 @@ def Xform "support_surfaces"
         double3 xformOp:translate = ({x}, {y}, {z})
         uniform token[] xformOpOrder = ["xformOp:translate"]
     }}
-}}
+{extra}}}
 """
+CUBE = """    def Cube "{name}" (
+        prepend apiSchemas = ["PhysicsCollisionAPI"]
+    )
+    {{
+        double size = 1
+        double3 xformOp:translate = ({x}, {y}, {z})
+        float3 xformOp:scale = ({sx}, {sy}, {sz})
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:scale"]
+    }}
+"""
+
+
+def support_cubes(boxes) -> tuple[str, list]:
+    """Bệ đỡ đứng yên (recon `support_boxes` [N,10] = DAI RONG CAO, x y z, wxyz) → prim Cube thẳng trục.
+    Loader FlashCHORD bỏ qua góc xoay → làm tròn yaw về bội 90° (đổi DAI/RONG khi gần 90°), ghi phần lệch."""
+    txt, info = "", []
+    for i, b in enumerate(np.asarray(boxes, float).reshape(-1, 10)):
+        R = Rot.from_quat(b[6:], scalar_first=True).as_matrix()
+        ext = np.abs(R) @ b[:3]                                                # bề rộng theo trục thế giới
+        yaw = float(np.degrees(np.arctan2(R[1, 0], R[0, 0]))); r90 = (yaw + 45) % 90 - 45
+        sx, sy = (b[0], b[1]) if abs(((yaw + 90) % 180) - 90) < 45 else (b[1], b[0])
+        txt += CUBE.format(name=f"support_box_{i}", x=b[3], y=b[4], z=b[5], sx=sx, sy=sy, sz=b[2])
+        info.append({"center_m": np.round(b[3:6], 3).tolist(), "size_m": [round(sx, 3), round(sy, 3), round(float(b[2]), 3)],
+                     "yaw_deg": round(yaw, 1), "yaw_dropped_deg": round(r90, 1), "aabb_m": np.round(ext, 3).tolist()})
+    return txt, info
 
 
 def load_selftest(path: str):
@@ -316,6 +356,8 @@ def main():
     ap.add_argument("--min-visible", type=float, default=0.3, help="tay thấy ít hơn tỉ lệ này → coi như không dùng, đặt đứng yên bên cạnh")
     ap.add_argument("--max-pen", type=float, default=0.01, help="đầu ngón được phép chui vào vật tối đa (m); âm = không chỉnh")
     ap.add_argument("--w-prev", type=float, default=0.02, help="phạt đổi khớp ngón giữa 2 frame liền nhau (chống rung)")
+    ap.add_argument("--inertia-ratio", type=float, default=1.5, help="giới hạn quán tính trung bình / nhỏ nhất của vật (ổn định VOC); 0 = giữ nguyên")
+    ap.add_argument("--retreat", type=float, default=0.2, help="đầu/cuối clip không thấy tay → tay đi vào/rút ra quãng này (m) về phía camera; 0 = giữ tư thế")
     a = ap.parse_args()
     out = Path(a.out).resolve(); proc = out / "processed"; proc.mkdir(parents=True, exist_ok=True)
 
@@ -333,8 +375,12 @@ def main():
 
     # ---- tay: lấp khoảng trống + làm mượt; tay không xuất hiện → bản đối xứng gương, đứng yên bên cạnh
     kps, vis = {}, {}
+    retreat = None
+    if "origin" in rec and "cam_height" in rec and a.retreat > 0:                 # rút tay về phía camera (người quay) + nhấc 5 cm
+        cam = -np.asarray(rec["origin"], float); d = cam[:2] - obj_pos[0, :2]
+        retreat = np.r_[a.retreat * d / (np.linalg.norm(d) + 1e-9), 0.05]
     for s in SIDES:
-        kps[s], vis[s] = fill_and_smooth(np.asarray(rec[f"kp_{s}"], float), smooth)
+        kps[s], vis[s] = fill_and_smooth(np.asarray(rec[f"kp_{s}"], float), smooth, retreat)
     used = [s for s in SIDES if kps[s] is not None and vis[s] >= a.min_visible]
     assert used, "không tay nào đủ dữ liệu"
     for s in SIDES:
@@ -389,14 +435,21 @@ def main():
     v = np.asarray(mesh.vertices); radius = float(np.linalg.norm(v, axis=1).max())
     ext = mesh.bounding_box.extents; mesh.export(proc / f"{a.seq}.obj"); mesh.export(proc / f"{a.seq}_visual.stl")
     ixx, iyy, izz = (a.mass / 12 * (ext[j] ** 2 + ext[k] ** 2) for j, k in ((1, 2), (0, 2), (0, 1)))
+    # VOC của FlashCHORD nhân mô-men với quán tính TRUNG BÌNH → trục quán tính nhỏ nhận gain gấp mean/I_min lần; vật dài mảnh
+    # (tuýp 12×3×3 cm: ≈6×) làm Euler hiển mất ổn định cả khi train (d·dt·tỉ số > 2) → nâng I_min để mean/I_min ≤ a.inertia_ratio.
+    I = np.array([ixx, iyy, izz]); i0 = int(I.argmin()); S = I.sum() - I[i0]; inertia_raw = I.copy()
+    if a.inertia_ratio > 0 and I.mean() / I[i0] > a.inertia_ratio:
+        I[i0] = S / (3 * a.inertia_ratio - 1)
+    ixx, iyy, izz = I
     (proc / f"{a.seq}_rigid.urdf").write_text(URDF.format(name=a.seq, mass=a.mass, ixx=ixx, iyy=iyy, izz=izz))
     R0 = Rot.from_quat(obj_wxyz[0], scalar_first=True).as_matrix()
     bottom = float((v @ R0.T + obj_pos[0])[:, 2].min())
     if table_z is None:
         table_z = bottom
     (out / "reconstructed_stage").mkdir(exist_ok=True)
+    extra, sup_info = support_cubes(rec["support_boxes"]) if (not a.selftest and "support_boxes" in rec and len(rec["support_boxes"])) else ("", [])
     (out / "reconstructed_stage" / f"{a.seq}_support.usda").write_text(
-        USDA.format(name=a.seq, radius=max(radius, 0.10), x=float(obj_pos[0, 0]), y=float(obj_pos[0, 1]), z=table_z - 0.005))
+        USDA.format(name=a.seq, radius=max(radius, 0.10), x=float(obj_pos[0, 0]), y=float(obj_pos[0, 1]), z=table_z - 0.005, extra=extra))
 
     cols.update({
         "raw_motion_file": str(a.selftest or Path(a.recon).resolve()), "fps": fps,
@@ -437,6 +490,9 @@ def main():
             st["contact_precision"] = round(float((o_act & act).sum() / max(act.sum(), 1)), 3)
             o_n = np.array(ref_row[f"mano_{s}_object_contact_normals"]); both = o_act & act
             st["contact_normal_cos_mean"] = round(float(np.einsum("tkj,tkj->tk", o_n, cols[f"mano_{s}_object_contact_normals"])[both].mean()), 3)
+    if sup_info:
+        rep["support_boxes"] = sup_info
+    rep["object_inertia_raw"] = np.round(inertia_raw, 8).tolist(); rep["object_inertia_used"] = np.round(I, 8).tolist()
     (out / "retarget_report.json").write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep, indent=1)); print("→", pdir / "data.parquet")
 

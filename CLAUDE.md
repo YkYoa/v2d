@@ -5,6 +5,7 @@ Dự án học/làm demo cho NVIDIA Video to Data Challenge (CoRL 2026): video n
 ## Quy ước bắt buộc
 - **Đọc `PLAN.md` trước khi làm bất cứ gì.** Milestone M0–M4 có checkbox trạng thái ở đầu `PLAN.md`; cập nhật `[x]` ngay khi xong một mục.
 - Tiến độ, lệnh đã chạy, thời gian, VRAM đỉnh, lỗi gặp → ghi vào `docs/RUNLOG.md` (append, có ngày giờ).
+- **Mọi lệnh chạy được (tái lập kết quả) → thêm vào `docs/COMMANDS.md`** theo đúng thứ tự pipeline, kèm 1 dòng giải thích làm gì / vì sao (user yêu cầu 18/11: muốn tự chạy lại và hiểu đã làm gì). Lệnh mới thay lệnh cũ thì sửa tại chỗ, không chỉ append.
 - Key/secret (SSH host/user, HF token, Kaggle, NGC) **chỉ** đọc từ `.env` (copy từ `.env.example`). Không bao giờ commit `.env`, không in giá trị key ra chat/log.
 - Lệnh chạy trên server 4090 đi qua `server/ssh.sh` (đọc `.env`). Nếu `.env` chưa có `SSH_HOST` thì bỏ qua các bước server và báo lại.
 - Dữ liệu lớn để trong `data/` (gitignore). Output demo trong `outputs/` (gitignore).

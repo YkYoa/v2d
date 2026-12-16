@@ -4,7 +4,7 @@
 # Cần outputs/epNN/clouds.npz (từ m3_v2_batch.sh) và checkpoints/nlf/nlf_l_multi_0.3.2.patch6.torchscript.
 #   EPISODES="0 2 4" nohup setsid bash m3_v4_batch.sh > outputs/v4_a.log 2>&1 &
 set -uo pipefail
-M3="${SERVER_WORKDIR:-/data2/huyhoang/v2d}/m3"; cd "$M3"; . .venv/bin/activate
+M3="${SERVER_WORKDIR:-/home/hoangpham/v2d}/m3"; cd "$M3"; . .venv/bin/activate
 ALL="${ALL:-outputs/track1_episodes_v4}"; mkdir -p "$ALL"; CHUNK="${CHUNK:-48}"
 NLF="${NLF:-checkpoints/nlf/nlf_l_multi_0.3.2.patch6.torchscript}"
 for EP in ${EPISODES:-$(seq 0 29)}; do

@@ -3,7 +3,7 @@
 #   prep_clouds (hiệu chỉnh tỉ lệ depth theo nền) → fit MHR theo bề mặt + shape → vật (lọc frame hỏng) → pack kiểm → gom vào $ALL.
 #   EPISODES="0 3 6" CHUNK=48 nohup setsid bash m3_v2_batch.sh > outputs/v2_a.log 2>&1 &
 set -uo pipefail
-M3="${SERVER_WORKDIR:-/data2/huyhoang/v2d}/m3"; cd "$M3"; . .venv/bin/activate
+M3="${SERVER_WORKDIR:-/home/hoangpham/v2d}/m3"; cd "$M3"; . .venv/bin/activate
 ALL="${ALL:-outputs/track1_episodes_v2}"; mkdir -p "$ALL"; CHUNK="${CHUNK:-48}"
 for EP in ${EPISODES:-$(seq 0 29)}; do
   EP2="$(printf %02d "$EP")"; ST="episode_$(printf %06d "$EP")"; RUN="outputs/ep$EP2"

@@ -3,8 +3,8 @@
 # (~2.5 GB/episode) để lặp nhanh bước fit người/vật mà không phải chạy lại perception.
 #   EPISODES="0 2 4" nohup setsid bash m3_perception_all.sh > outputs/perc_a.log 2>&1 &
 set -uo pipefail
-M3="${SERVER_WORKDIR:-/data2/huyhoang/v2d}/m3"; cd "$M3"; . .venv/bin/activate
-export HF_HOME="${HF_HOME:-/data2/huyhoang/hf_cache}"
+M3="${SERVER_WORKDIR:-/home/hoangpham/v2d}/m3"; cd "$M3"; . .venv/bin/activate
+export HF_HOME="${HF_HOME:-/home/hoangpham/hf_cache}"
 for EP in ${EPISODES:-$(seq 0 29)}; do
   EP2="$(printf %02d "$EP")"; RUN="outputs/ep$EP2"
   if [ -f "$RUN/perception.done" ]; then echo "$(date +%T) ep $EP: đã có"; continue; fi

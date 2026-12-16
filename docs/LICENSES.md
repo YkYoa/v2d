@@ -4,6 +4,8 @@ Rà ngày 13/11/2026. Đây là bản tra cứu kỹ thuật, không phải ý k
 
 Ràng buộc của dự án (anh Hoàng chốt 13/11/2026): **được dùng GR00T; không dùng MANO, SAM 3 / SAM 3D** vì không cho thương mại hoá.
 
+**Cập nhật 13/11/2026 tối (anh Hoàng):** dự án là bản chứng minh khái niệm (PoC). Thứ bán là **chip chạy được các model này**, không phải bản thân model. Vì vậy cho nhánh PoC / đánh giá được dùng cả model phi thương mại hoặc phải xin quyền (FoundationPose, NLF, SAM 3D Body / Objects). Điều kiện: không giao trọng số của chúng cho khách hàng và không đưa vào sản phẩm khi chưa có pháp chế duyệt. Các mục trong bảng "Không dùng" bên dưới nghĩa là "không đưa vào sản phẩm"; vẫn dùng được trong PoC.
+
 ## Kết luận ngắn
 
 - Đường "video điện thoại → dữ liệu robot" (Demo A) làm được **hoàn toàn bằng thành phần cho phép thương mại**: MoGe-2, Grounding DINO, SAM 2.1, MediaPipe Hands, FlashCHORD (Newton/Warp/MuJoCo), asset tay Sharpa, GR00T.
@@ -39,11 +41,17 @@ Cột "Nguồn": `HF` = thẻ license trên Hugging Face (đọc qua API ngày 1
 |---|---|---|
 | MANO (và mọi thứ cần nó: HaMeR, WiLoR, HaWoR, manotorch, retarget chính thức của NVIDIA) | giấy phép MPI chỉ cho nghiên cứu phi thương mại; bản thương mại phải mua qua Meshcapade | nhớ; ràng buộc dự án |
 | WiLoR | trọng số CC-BY-NC-4.0 | HF |
-| SAM 3, SAM 3D Body, SAM 3D Objects | "SAM License", phải xin quyền thủ công; ràng buộc dự án không cho dùng | HF; ràng buộc dự án |
+| SAM 3 | "SAM License", phải xin quyền thủ công | HF |
 | SMPL / SMPL-H (WHAM, CARI4D cần) | đăng ký MPI, phi thương mại | nhớ |
 | NLF | trọng số chỉ cho nghiên cứu phi thương mại | theo `docs/BAO_CAO_TONG_KET.md`, chưa tự kiểm |
 | Depth Anything V2 **Base/Large** | CC-BY-NC-4.0 | HF (bản Large) |
 | FoundationPose, FoundationStereo bản NVlabs trên GitHub | NVIDIA Source Code License, phi thương mại | nhớ; GH chỉ trả "Other" |
+
+### Đã xin quyền (13/11, user quyết định)
+
+| Thành phần | Giấy phép (đã đọc nguyên văn bản 19/11/2025 trong repo HF) | Ghi chú |
+|---|---|---|
+| SAM 3D Body (`facebook/sam-3d-body-dinov3`), SAM 3D Objects (`facebook/sam-3d-objects`) | "SAM License": quyền dùng/sao chép/phân phối/sửa đổi miễn phí, toàn cầu, không có điều khoản phi thương mại. Điều kiện: phân phối lại phải kèm bản giấy phép; công bố kết quả nghiên cứu phải ghi nhận SAM; không dịch ngược; tuân thủ kiểm soát xuất khẩu, cấm mục đích quân sự/vũ khí/hạt nhân/gián điệp; Meta có thể sửa giấy phép. | Quyền truy cập đang chờ Meta duyệt; pháp chế nên xác nhận trước khi dùng ngoài nghiên cứu nội bộ |
 
 ### Chưa rõ, cần đọc nguyên văn trước khi dùng
 
