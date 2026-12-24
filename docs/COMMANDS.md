@@ -633,6 +633,12 @@ bash server/ssh_lab3.sh "nvidia-smi"              # (laptop) chạy lệnh trên
 python3 track3/compare_results.py outputs/track3/submission   # thêm tên thư mục làm đối số để so cả results_fixz_s7/_s13
 # Gom bản tốt nhất mỗi episode vào results_best/
 cd outputs/track3/submission && mkdir -p results_best && python3 -c "import json,shutil,glob;[shutil.copy2(f,'results_best/') for e,d in json.load(open('best_of.json')).items() for f in glob.glob(f'{d}/episode_{int(e):06d}.*')]"
+# [lab_3] đóng gói bản tốt nhất với link commit thật → tách file riêng cho bảng CD-O (cần data/track_3_mesh_sample_submission.parquet = sample_submission.parquet tải từ trang Kaggle track3-cd-o)
+COMMIT_URL=https://github.com/YkYoa/v2d/commit/69decd7f1128c9439ef43b2633aacf16cddb98c5 bash ~/v2d/t3_pack.sh ~/v2d/outputs/track3/submission/results_best ~/v2d/outputs/track3/submit_meshes/scan ~/v2d/outputs/track3/submission/track3_best_final.parquet
+cd ~/v2d/kit/v2d_submission_kit && ~/v2d/m3/.venv/bin/python ~/v2d/track3/make_cdo_file.py ~/v2d/outputs/track3/submission/track3_best_final.parquet
+# [laptop] nộp Kaggle (CHỈ khi user duyệt): 5 bảng dùng file chung, bảng CD-O dùng file .cd-o
+for m in auc sp-sr mp-sr rpe mppe; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track3-$m -f outputs/track3/track3_best_final.parquet -m "best run per episode chosen by local evaluator"; done
+<tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track3-cd-o -f outputs/track3/track3_best_final.cd-o.parquet -m "mesh file"
 ```
 
 ## FORM-HOI (nvidia/form-hoi, gated — chấp nhận điều khoản trên HF bằng tài khoản của HF_TOKEN)
@@ -724,7 +730,7 @@ nohup setsid bash ~/v2d/server/t1_real_v13.sh > ~/v2d/m3/outputs/v13.log 2>&1 < 
 python track1_submit/smooth_test.py 113 9 15 31   # thử cửa sổ làm mượt thân trên đoạn có GT (kết luận: giữ 9)
 # [laptop] nộp Kaggle (CHỈ khi user duyệt): cài CLI rồi nộp 5 chỉ số; file phải được đóng gói với COMMIT đúng
 python -m venv <tmp>/kg && <tmp>/kg/Scripts/python -m pip install kaggle pip-system-certs; set -a; . ./.env; set +a
-for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v12_final.parquet -m "v12 final"; done
+for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v13_final.parquet -m "v13"; done
 # video của mình | vật CARI4D
 .venv/bin/python track1_submit/formhoi_video.py --run outputs/formhoi/ep107_moge --gt data/formhoi_t1/gt/episode_000107.json --var "cua minh:mhr_fit_s3d_sm9.npz:object_track_s3d_full.npz" --var "vat CARI4D (mesh GT):mhr_fit_s3d_sm9.npz:track_c4d_gt_obj.npz:object_c4d_gt.glb" -o outputs/formhoi/ep107_c4d.mp4
 ```

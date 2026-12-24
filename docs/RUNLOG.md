@@ -2,14 +2,14 @@
 
 Mỗi mục: làm gì → kết quả → bài học. Lệnh chạy: `COMMANDS.md` (mục ⭐ đầu file = chỉ các lệnh cho kết quả tốt nhất). Bản đầy đủ tới 22/12/2026 (từng lệnh, giờ, VRAM, lỗi): `RUNLOG_FULL.md`.
 
-## 1. Đang ở đâu (24/12/2026)
+## 1. Đang ở đâu (25/12/2026)
 
 | Phần | Kết quả tốt nhất | Tình trạng |
 |---|---|---|
-| Track 1: video → người + vật 3D | Kaggle v12 (24/12): thân 15.63 cm, vật **20.77 cm** (NVIDIA 15.6 / 23.2) | vật đã qua baseline; nộp muộn, không xếp hạng |
+| Track 1: video → người + vật 3D | Kaggle v13 (25/12): thân 15.63 cm, vật **20.66 cm** (NVIDIA 15.6 / 23.2) | vật đã qua baseline; nộp muộn, không xếp hạng |
 | Track 1 chấm tại chỗ (FORM-HOI, 16 clip) | thân 8.4 cm, vật 22.7 cm; không so được với Kaggle | dùng để thử ý tưởng |
 | Track 1, chọn vật mới + CARI4D tìm lại mọi frame (14 clip CARI4D chưa học) | vật 12.1 cm, cách của mình 19.4, thắng 11/14 | cần kiểm trên clip chưa từng thấy |
-| Track 3: robot tay Sharpa, 20 bài chấm | AUC 0.467, thành công 2/20 | tạm dừng, chưa nộp |
+| Track 3: robot tay Sharpa, 20 bài chấm | Kaggle (25/12): AUC **0.430**, SP-SR 0.30, MP-SR 0.05, MPPE 12.8 cm | đã nộp lần đầu; dưới trung vị bảng (AUC 0.541) |
 | Demo A: video điện thoại → robot | 73.2 % trên clip tự quay | xong bản thử |
 | Track 2: robot G1 | 0 % (chỉ train khoảng 6 % ngân sách) | dừng |
 | Chạy trên CPU / board | policy 0.1 ms/bước, độ sâu 7.5 hình/giây | chờ board R-Car X5H |
@@ -42,7 +42,7 @@ Khâu 5: tại pixel có người, `ratio = median(z mặt trước thân / z Mo
 | 16–18/11 | Bản 9, 10: vật CARI4D | vật 27.6 → 27.5 | ⚠ Chọn clip bằng cách dò điểm Kaggle, phải nói rõ khi báo cáo |
 | 16/11 | Demo A | 85 % → sửa → 73.2 % | Bản 85 % có tay lật gương; ảnh 2D trông khớp vẫn sai 3D |
 | 17/11 | Track 3 ep11, ep44 | 87.7 %, 81.8 % | Bài khó (lật, nghiêng, cầm sẵn) đều 0 % |
-| 12–17/12 | Track 3 đủ 20 bài | AUC 0.467 | Đổi seed chỉ ±0.03, train dài không giúp; nghẽn ở dữ liệu vật |
+| 12–17/12 | Track 3 đủ 20 bài | AUC 0.467 | Đổi seed chỉ ±0.03, train dài không giúp (25/12: nghẽn ở khâu robot bám theo, không phải dữ liệu vật) |
 | 15/12 | Chuyển sang lab_3 (RTX 5090) | khoảng 8,170 bước/s | — |
 | 21/12 | Bộ chấm tại chỗ từ FORM-HOI, ep100 | vật 49 → 18 cm sau khi đưa về thang của thân | Có bộ chấm riêng rồi mới cải tiến |
 | 22/12 | Đo tỉ lệ thẳng với độ sâu, 16 clip | vật 31.7 → 22.7 cm | Đừng đo qua trung gian đã sai. Chưa kiểm trên clip mới |
@@ -153,3 +153,9 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 - ep1: `fix_jumps` xoá nhầm cú nhấc vòng nhanh; nay không thay frame bằng vị trí khớp mask kém hơn trên 10 cm. Frame 159 lệch 32 → 12 cm, nhưng vòng còn sai độ nghiêng. 14 đoạn GT giữ 12.12 cm.
 - v13 chỉ khác v12 ở ep1, 11, 27; TB trung vị 2.53 → 2.43 cm. CD-H tăng 0.16 ở v12 là dao động do căn theo frame đầu; làm mượt thân mạnh hơn không giúp (9.08 → 9.05 cm, 11/23 đoạn tốt lên).
 - Bài học: model to hơn không phải lúc nào cũng tốt hơn (large tràn nền ở ep122, mất vật ở ep105). Mesh SAM 3D cần ~19 GB VRAM, đừng chạy cùng lúc với mask.
+
+### 25/12 01:20 — nộp v13 (Track 1) và nộp Track 3 lần đầu (commit 69decd7)
+- Track 1 v13 so với v12: CD-O 20.77 → **20.66**, CD-H 15.63, ACC-O 0.728 → 0.725, PEN 0.0038 → 0.0039. Chỉ đổi 3 đoạn nên nhích nhẹ, đúng dự đoán.
+- Track 3, bản tốt nhất mỗi bài theo điểm tự chấm: AUC **0.430** (tự chấm 0.467), SP-SR 0.30 (0.35), MP-SR 0.05 (0.05), MPPE 12.8 cm (15.5), RPE 11.8 cm (13.7). CD-O 0.095 cm (đầu bảng 0.207) KHÔNG phải thành tích dựng vật: 10/11 loại vật dùng mesh quét public của NVIDIA (chốt 18/11), chỉ thìa gỗ tự dựng; phải nói rõ khi báo cáo.
+- Điểm thật gần điểm tự chấm → phần lớn sai số là robot không bám được quỹ đạo tham chiếu, không phải tham chiếu dựng sai (khâu dựng đạt AUC 0.903 trên 7 bài có đáp án, nhưng không bài nào có thìa). Nặng nhất là thìa gỗ: 10 bài, lệch hướng 24–106°, chỉ ep37 rõ ràng dưới 40°.
+- Bẫy: bảng CD-O của Track 3 cần file riêng 294,912 dòng; nộp file chung bị lỗi số dòng (không có điểm). Tách bằng `track3/make_cdo_file.py`.
