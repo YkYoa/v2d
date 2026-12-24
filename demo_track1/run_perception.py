@@ -23,7 +23,9 @@ import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA = ROOT / "data" / "v2d_challenge" / "track_1"
+DATA = Path(os.environ.get("T1_DATA", ROOT / "data" / "v2d_challenge" / "track_1"))   # T1_DATA=… để chạy trên dữ liệu khác cùng định dạng (vd FORM-HOI)
+# T1_TRUE_K="fx,fy,cx,cy" (pixel ảnh gốc 1536×1152): dùng calib thật thay MoGe tự đoán — fov cho MoGe + dựng lại điểm 3D theo tâm ảnh thật
+TRUE_K = [float(x) for x in os.environ["T1_TRUE_K"].split(",")] if os.environ.get("T1_TRUE_K") else None
 MODELS = ROOT / "data" / "models"
 
 
@@ -109,11 +111,20 @@ def run_moge(frames: list[Path], out: Path, model_name: str, device: str) -> Non
         img = cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB)
         t = torch.tensor(img / 255.0, dtype=torch.float32, device=device).permute(2, 0, 1)
         with torch.no_grad(), torch.autocast(device_type="cuda", dtype=dtype, enabled=device == "cuda"):
-            o = model.infer(t, use_fp16=device == "cuda")   # CPU: autocast fp16 làm lệch dtype conv
+            if TRUE_K is None:
+                o = model.infer(t, use_fp16=device == "cuda")
+            else:   # fov ngang thật (ảnh resize giữ tỉ lệ nên fov không đổi)
+                o = model.infer(t, fov_x=float(np.degrees(2 * np.arctan(1536 / (2 * TRUE_K[0])))), use_fp16=device == "cuda")
         depth = o["depth"].float().cpu().numpy()
         mask = o["mask"].cpu().numpy() if "mask" in o else np.isfinite(depth)
         K = o["intrinsics"].float().cpu().numpy()  # normalized [0,1] intrinsics
         points = o["points"].float().cpu().numpy()  # H,W,3 metric, camera frame
+        if TRUE_K is not None:   # giữ depth (z) của MoGe, chiếu ngược theo K thật (tâm ảnh lệch giữa ~50 px)
+            fx, fy, cx, cy = TRUE_K[0] / 1536, TRUE_K[1] / 1152, TRUE_K[2] / 1536, TRUE_K[3] / 1152
+            K = np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1]], np.float32)
+            h, w = depth.shape; u = (np.arange(w) + 0.5) / w; v = (np.arange(h) + 0.5) / h
+            uu, vv = np.meshgrid(u, v)
+            points = np.stack([(uu - cx) / fx * depth, (vv - cy) / fy * depth, depth], -1).astype(np.float32)
         np.savez_compressed(out / f"{p.stem}.npz", depth=depth.astype(np.float32),
                             mask=mask.astype(bool), intrinsics=K.astype(np.float32),
                             points=points.astype(np.float32))

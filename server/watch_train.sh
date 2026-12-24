@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."; MAX=${1:-180}; NEV=${2:-1}; T0=$(date +%s)   # NEV: số sự kiện mới tối thiểu trước khi báo (lỗi/chuỗi ngừng vẫn báo ngay)
 l3() { timeout 60 bash server/ssh_lab3.sh 'cd ~/v2d/outputs/track3; cat eval_train_fixz_s7.log 2>/dev/null | grep -aE "xong|LỖI|DONE"; echo "RUN=$(pgrep -u hoangpham -fc "phone_demo.sh|t3_eval_train") GPU=$(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader)"'; }
 o4() { timeout 60 bash server/ssh.sh "cd /data2/huyhoang/v2d/outputs/track3; grep -aE 'xong|LỖI|DONE' eval_train_fixz_s13_4090.log; echo RUN=\$(pgrep -u hoangpham -fc 'phone_demo.sh|t3_eval_train') GPU=\$(nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader)" < /dev/null; }
-snap() { echo "[lab_3]"; l3; echo "[4090]"; o4; }
+snap() { echo "[lab_3]"; l3; [ -n "${WITH4090:-}" ] && { echo "[4090]"; o4; }; }
 base=$(snap | grep -cE "xong|LỖI|DONE")
 while :; do
   sleep 300; s=$(snap); n=$(echo "$s" | grep -cE "xong|LỖI|DONE")

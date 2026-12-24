@@ -2,6 +2,21 @@
 
 File này gom **các lệnh đã thực sự tạo ra kết quả** của dự án V2D, theo đúng thứ tự pipeline, kèm bài học rút ra ở mỗi bước. Nhật ký chi tiết (giờ, VRAM, lỗi) vẫn ở `docs/RUNLOG.md`; tiến độ ở `PLAN.md`.
 
+## ⭐ Chạy nhanh: chỉ các lệnh cho kết quả tốt nhất
+
+Các mục sau giải thích từng bước và cả những thứ đã thử. Muốn chạy lại thì chỉ cần bảng này.
+
+| Kết quả | Lệnh | Máy |
+|---|---|---|
+| **Track 1 trên FORM-HOI: thân 8.4 / vật 22.7 cm** (16 clip) | `bash server/ssh_lab3.sh 'nohup setsid bash ~/v2d/server/t1_repro_best.sh > ~/v2d/m3/outputs/repro.log 2>&1 < /dev/null &'` | laptop → lab_3, ~11 phút/clip |
+| Thử 1 clip, không đè kết quả cũ | `bash server/ssh_lab3.sh 'OUT=outputs/formhoi_repro bash ~/v2d/server/t1_repro_best.sh 113'` | laptop → lab_3 |
+| Xem điểm | `bash server/ssh_lab3.sh 'grep REPRO ~/v2d/m3/outputs/repro.log'` | laptop |
+| Video so sánh | `bash server/ssh_lab3.sh 'bash ~/v2d/server/t1_formhoi_video.sh 107'` rồi `bash server/ssh_lab3.sh 'cat ~/v2d/m3/outputs/formhoi/ep107_compare.mp4' > ep107.mp4` | laptop |
+| Track 1 trên Kaggle (v10: 15.47 / 27.48) | mục 4.1 → 4.4 theo thứ tự | server |
+| Track 3 (AUC 0.467) | mục "Track 3 — so sánh các bản train & chọn best-of" | lab_3 |
+
+Nếu chưa có dữ liệu: `cd ~/v2d && bash server/formhoi_fetch.sh` (27 GB, cần `HF_TOKEN` trong `.env` và đã chấp nhận điều khoản trên Hugging Face).
+
 ## 0. Quy ước đọc file này
 
 | Ký hiệu | Nghĩa |
@@ -617,4 +632,92 @@ bash server/ssh_lab3.sh "nvidia-smi"              # (laptop) chạy lệnh trên
 python3 track3/compare_results.py outputs/track3/submission   # thêm tên thư mục làm đối số để so cả results_fixz_s7/_s13
 # Gom bản tốt nhất mỗi episode vào results_best/
 cd outputs/track3/submission && mkdir -p results_best && python3 -c "import json,shutil,glob;[shutil.copy2(f,'results_best/') for e,d in json.load(open('best_of.json')).items() for f in glob.glob(f'{d}/episode_{int(e):06d}.*')]"
+```
+
+## FORM-HOI (nvidia/form-hoi, gated — chấp nhận điều khoản trên HF bằng tài khoản của HF_TOKEN)
+```bash
+# Tải tập con theo data/form_hoi/subset.txt (30 seq ~28 GB: hula hoop, xe đẩy, khối yoga, bàn tròn, hộp snack) → data/form_hoi/seq/<tên>/
+cd ~/v2d && nohup setsid bash server/formhoi_fetch.sh > data/form_hoi/fetch.log 2>&1 < /dev/null &
+tail -f data/form_hoi/fetch.log     # tiến độ; dòng cuối FORMHOI_FETCH_DONE
+```
+
+## Track 1 — chấm CD-H/CD-O local trên FORM-HOI (lab_3, ~/v2d/m3)
+```bash
+.venv/bin/python track1_submit/formhoi_cam_map.py <seq_dir>      # kiểm tra: camera edex c0..c7 ↔ front/back/left/right
+# seq FORM-HOI + camera → "episode Track 1" giả lập (ep 100, 101, …) + file GT cho bộ chấm
+.venv/bin/python track1_submit/formhoi_make_t1.py --root data/formhoi_t1 --start 100 <seq_dir>:back [<seq_dir2>:left …]
+# pipeline Track 1 (MoGe + SAM2 + MediaPipe → MHR → vật từ depth) rồi chấm; moge = tiêu cự MoGe đoán, truek = calib thật
+bash ~/v2d/server/t1_formhoi_run.sh 100 moge ; bash ~/v2d/server/t1_formhoi_run.sh 100 truek
+cat outputs/formhoi/ep100_*/formhoi_eval.json                   # CD_H_cm, CD_O_cm, lỗi tâm vật, tỉ lệ kích thước vật
+# bản cuối (như v7–v10): prep_clouds → SAM 3D Body → smooth_fit sm9 → obj_depth_rescale (vật về thang độ sâu thân) → chấm
+# → formhoi_eval_final.json (cần dinov3 clone sẵn ở ~/.cache/torch/hub/facebookresearch_dinov3_main)
+bash ~/v2d/server/t1_formhoi_s3d.sh 100
+# nhiều episode tuần tự (baseline + bản cuối) rồi in bảng outputs/formhoi/summary.md
+nohup bash ~/v2d/server/t1_formhoi_batch.sh 101 102 103 104 105 > outputs/formhoi/batch.log 2>&1 &
+.venv/bin/python track1_submit/formhoi_summary.py
+# video so sánh baseline | final chiếu lên camera thật (GT xanh, pred cam/hồng, có CD từng frame) — user muốn xem video mỗi lần cải thiện
+# (cần imageio-ffmpeg trong m3/.venv: cài bằng robot_team uv)
+bash ~/v2d/server/t1_formhoi_video.sh 100 101 102 103 104 105    # → outputs/formhoi/ep<N>_compare.mp4
+# sửa episode SAM2 gán nhầm người thành vật (ep105): dò lại vật + người, rồi chạy lại từ đầu (cache MoGe/MediaPipe giữ nguyên)
+.venv/bin/python track1_submit/redetect_object.py --run outputs/formhoi/ep105_moge --prompt "beige color square container." --max-area 0.03 --redo-person
+rm outputs/formhoi/ep105_moge/clouds.npz; bash ~/v2d/server/t1_formhoi_run.sh 105 moge && bash ~/v2d/server/t1_formhoi_s3d.sh 105
+# thử nghiệm cách đưa vật về thang thân (none/full/trans/per-frame) và vật dựng có clouds ± z-clamp → .tsv (kết luận: full + --guard 1.5)
+bash ~/v2d/server/t1_formhoi_ablate_obj.sh 100 101 102 103 104
+bash ~/v2d/server/t1_formhoi_obj_v2.sh 100 101 102 103 104 105
+# mở rộng ep106–115 (make_t1 phải truyền lại đủ 16 seq:camera từ --start 100, xem bảng FORMHOI_T1.md)
+nohup bash ~/v2d/server/t1_formhoi_batch.sh $(seq 106 115) > outputs/formhoi/batch2.log 2>&1 &
+# lỗi vật theo thời gian: tách độ sâu / lệch ngang so với GT, để biết hỏng do tỉ lệ hay do mask
+.venv/bin/python track1_submit/formhoi_obj_diag.py --run outputs/formhoi/ep107_moge --gt data/formhoi_t1/gt/episode_000107.json
+# so tỉ lệ cũ (full) với đo thẳng depth (dep), có/không chốt, 4 ep song song → outputs/formhoi/ablate_guard.tsv (kết luận: --ref depth --guard 1.5)
+bash ~/v2d/server/t1_formhoi_ablate_guard.sh $(seq 100 115)
+# ep109: vật khuất sau người rồi bị gộp vào mask người → mồi SAM2 ở nhiều frame (≥60 frame/lần), rồi dựng lại vật + clouds
+export HF_HOME=$HOME/hf_cache HF_HUB_OFFLINE=1
+.venv/bin/python track1_submit/redetect_object.py --run outputs/formhoi/ep109_moge --prompt "toy stroller." --min-area 0.002 --max-area 0.06 --redo-person --multi 60
+rm outputs/formhoi/ep109_moge/clouds.npz; .venv/bin/python track1_submit/object_from_depth.py --run outputs/formhoi/ep109_moge -o outputs/formhoi/ep109_moge/object
+.venv/bin/python track1_submit/prep_clouds.py --run outputs/formhoi/ep109_moge
+# chấm lại bản cuối khi chỉ đổi bước vật (không chạy lại SAM 3D Body), rồi video bản cuối cũ | mới → ep<N>_ref.mp4
+bash ~/v2d/server/t1_formhoi_refinal.sh $(seq 100 115)
+bash ~/v2d/server/t1_formhoi_video_v2.sh 107 109 110 112
+# CARI4D chính thức trên harness: build image cho RTX 5090 (CUDA 12.8; ~40 phút), rồi chạy với mesh của mình (own) / mesh GT (gt = cận trên)
+nohup bash ~/v2d/server/cari4d_cu128_build.sh > outputs/cari4d_build.log 2>&1 &
+nohup bash ~/v2d/server/t1_formhoi_c4d.sh own 102 105 107 109 113 > outputs/formhoi/c4d_queue.log 2>&1 &     # NEED_MB=20000 (mặc định): chờ đủ VRAM trống
+bash ~/v2d/server/t1_formhoi_c4d.sh gt 102 105 107 109 113
+# mesh kín tự dựng bằng SAM 3D Objects (nộp được): build image cho 5090 → mesh từ frame có mask vật lớn nhất (~1 phút/ep) → CARI4D với mesh cỡ gốc (s3draw; s3d = × tỉ lệ depth, kém hơn)
+nohup bash ~/v2d/server/sam3d_cu128_build.sh > outputs/sam3d_build.log 2>&1 &
+bash ~/v2d/server/t1_formhoi_sam3d_mesh.sh 102 105 107 109 113
+bash ~/v2d/server/t1_formhoi_c4d.sh s3draw 102 105 107 109 113
+bash ~/v2d/server/t1_formhoi_video_s3draw.sh 105 107 113        # video của mình | CARI4D + mesh SAM 3D
+# lỗi vật theo thời gian của CARI4D so với của mình
+.venv/bin/python track1_submit/formhoi_obj_diag.py --run outputs/formhoi/ep102_moge --gt data/formhoi_t1/gt/episode_000102.json --tracks object_track_s3d_full.npz,track_c4d_gt_obj.npz --glbs object.glb,object_c4d_gt.glb
+# seq nào của harness đã nằm trong tập train của checkpoint CARI4D (chỉ chấm CARI4D trên seq KHÔNG nằm trong đó)
+python3 track1_submit/formhoi_leak_check.py
+# khâu nào của CARI4D làm vật trôi: lỗi tâm vật sau mask / FoundationPose / CoCoNet / refine theo thời gian (CPU)
+.venv/bin/python -W ignore track1_submit/formhoi_c4d_stages.py --kind s3draw --eps 102,105,107,109,113
+# thử sửa khâu FoundationPose: đăng ký lại mọi frame (image chỉ đổi 1 cờ, không dùng GT); chép khâu 1–4 từ s3draw nên chạy s3draw trước
+bash ~/v2d/server/cari4d_regevery_image.sh
+bash ~/v2d/server/t1_formhoi_sam3d_mesh.sh 101 108 112 114 && bash ~/v2d/server/t1_formhoi_c4d.sh s3draw 101 108 112 114
+bash ~/v2d/server/t1_formhoi_c4d.sh s3dreg 101 102 108 109 112 113 114
+bash ~/v2d/server/t1_formhoi_video_reg.sh 101 102 108 109 112 113 114        # video 3 khung: của mình | CARI4D cũ | CARI4D tìm lại vật mọi frame → ep113_reg.mp4
+# kiểm chứng trên 7 seq mới 116–122, từ video gốc tới điểm và video (tự bỏ qua phần đã xong nếu chạy lại)
+nohup setsid bash ~/v2d/server/t1_formhoi_fresh7.sh > ~/v2d/m3/outputs/formhoi/fresh7.log 2>&1 < /dev/null &
+# chọn lại vật bằng một quy tắc chung cho mọi clip (tránh bắt nhầm đồ ở nền) và so mask với GT; ghi sam2_sel, không đè mask cũ
+P=3 OUT=sam2_v4 bash ~/v2d/server/t1_formhoi_select.sh $(seq 100 122)   # 23 đoạn có GT, tự chấm mask
+P=4 OUT=sam2_v4 bash ~/v2d/server/t1_real_select.sh $(seq 0 29)      # 30 đoạn thi, xem ảnh bằng mắt vì không có GT
+# chạy lại cả quy trình bằng mask mới, ghi ra outputs/formhoi_sel (C4D=0 nếu chỉ cần cách của mình)
+nohup setsid bash ~/v2d/server/t1_formhoi_selrun.sh 116 119 122 > ~/v2d/m3/outputs/formhoi_sel.log 2>&1 < /dev/null &
+# quy trình tốt nhất trên 30 đoạn thi thật (không có GT nên không chấm, chưa đóng gói); chạy lại sẽ bỏ qua phần đã xong
+nohup setsid bash ~/v2d/server/t1_real_run.sh > ~/v2d/m3/outputs/t1real.log 2>&1 < /dev/null &
+nohup setsid bash ~/v2d/server/t1_real_retry.sh > ~/v2d/m3/outputs/t1real_retry.log 2>&1 < /dev/null &   # chờ lượt trên xong rồi chạy bù đoạn hỏng
+bash ~/v2d/server/t1_formhoi_fixjumps.sh   # thử bước sửa giật trên 14 đoạn có GT, chỉ dùng CPU
+bash ~/v2d/server/t1_formhoi_fixrot.sh      # thử bước giữ hướng vật (fix_rot.py) trên 14 đoạn có GT, chỉ CPU, ~1 phút
+bash ~/v2d/server/t1_mesh_multi.sh formhoi 101 102 108 109 112 113 114 116 117 118 119 120 121 122   # dựng thêm mesh từ frame khác + chấm không cần GT
+bash ~/v2d/server/t1_mesh_multi.sh t1real $(seq 0 29)   # như trên cho 30 đoạn thi, ~1 giờ
+bash ~/v2d/server/t1_mesh_pool.sh formhoi 101 109 114 119 120 122; bash ~/v2d/server/t1_mesh_pool.sh formhoi 102 112 116 117 121   # chấm chéo mesh giữa các đoạn cùng vật (có GT), chỉ CPU, ~1 phút/nhóm
+python track1_submit/mesh_pool.py outputs/formhoi/pool/101.log --test outputs/formhoi/mesh_judge.log   # kiểm luật chọn mesh với GT
+for g in 0 3 6 9 12 15 18 21 24 27; do bash ~/v2d/server/t1_mesh_pool.sh t1real $g $((g+1)) $((g+2)); done   # chấm chéo 10 vật thi
+bash ~/v2d/server/t1_mesh_swap.sh 0 3 6 9 12 15 18 21 24 27   # chỉ thay mesh hỏng nặng, bản cũ giữ trong old_mesh_*; in danh sách SWAP
+bash ~/v2d/server/t1_real_run.sh 5 7 8 11 18 25   # chạy lại CARI4D cho các đoạn vừa thay mesh, ~2 giờ
+bash ~/v2d/server/t1_real_pack.sh   # sửa giật + chỉnh hướng 30 đoạn → đóng gói track1_submission_v12.parquet (đổi tên: TAG=…) → video so với v10. Trước khi nộp thật phải đặt COMMIT=<url commit chứa code này>
+# video của mình | vật CARI4D
+.venv/bin/python track1_submit/formhoi_video.py --run outputs/formhoi/ep107_moge --gt data/formhoi_t1/gt/episode_000107.json --var "cua minh:mhr_fit_s3d_sm9.npz:object_track_s3d_full.npz" --var "vat CARI4D (mesh GT):mhr_fit_s3d_sm9.npz:track_c4d_gt_obj.npz:object_c4d_gt.glb" -o outputs/formhoi/ep107_c4d.mp4
 ```
