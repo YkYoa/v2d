@@ -37,5 +37,6 @@ c4d() { E=$1; export NEED_MB=12000; [ -e $O/ep${E}_moge/.use_$SEL ] && [ -s $O/e
 export -f use_sel one s1 c4d
 echo "$(date +%T) bước 1: thân + vật, 4 đoạn song song"; printf '%s\n' $EPS | xargs -P 4 -I{} bash -c 's1 {}'
 echo "$(date +%T) bước 2: mesh"; for E in $EPS; do [ -e $O/ep${E}_moge/.use_$SEL ] || continue; [ -s $O/c4d_s3d/ep$E/fp/mesh_fp.ply ] || bash $S/sam3d_mesh.sh $E; done
+[ -z "${NOC4D:-}" ] || { echo T1REAL_MESH_END; exit 0; }      # NOC4D=1: dừng trước CARI4D (để đổi mesh hỏng đã)
 echo "$(date +%T) bước 3: CARI4D tìm lại vật, 3 đoạn song song"; printf '%s\n' $EPS | xargs -P 3 -I{} bash -c 'c4d {}'
 echo T1REAL_END

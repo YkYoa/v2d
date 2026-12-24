@@ -719,6 +719,9 @@ for g in 0 3 6 9 12 15 18 21 24 27; do bash ~/v2d/server/t1_mesh_pool.sh t1real 
 bash ~/v2d/server/t1_mesh_swap.sh 0 3 6 9 12 15 18 21 24 27   # chỉ thay mesh hỏng nặng, bản cũ giữ trong old_mesh_*; in danh sách SWAP
 bash ~/v2d/server/t1_real_run.sh 5 7 8 11 18 25   # chạy lại CARI4D cho các đoạn vừa thay mesh, ~2 giờ
 bash ~/v2d/server/t1_real_pack.sh   # sửa giật + chỉnh hướng 30 đoạn → đóng gói track1_submission_v12.parquet (đổi tên: TAG=…) → video so với v10. Trước khi nộp thật phải đặt COMMIT=<url commit chứa code này>
+bash ~/v2d/server/t1_sam2_large.sh t1real $(seq 0 29)   # v13: mask SAM2 large để vá chỗ small rơi mảng (sam2_v6), ~2 giờ; kiểm trên đoạn có GT: thay t1real bằng formhoi, $(seq 100 122)
+nohup setsid bash ~/v2d/server/t1_real_v13.sh > ~/v2d/m3/outputs/v13.log 2>&1 < /dev/null &   # v13: chạy lại các đoạn có mask đổi (ep27) → đóng gói track1_submission_v13.parquet + video. Đừng chạy cùng lúc với lệnh trên
+python track1_submit/smooth_test.py 113 9 15 31   # thử cửa sổ làm mượt thân trên đoạn có GT (kết luận: giữ 9)
 # [laptop] nộp Kaggle (CHỈ khi user duyệt): cài CLI rồi nộp 5 chỉ số; file phải được đóng gói với COMMIT đúng
 python -m venv <tmp>/kg && <tmp>/kg/Scripts/python -m pip install kaggle pip-system-certs; set -a; . ./.env; set +a
 for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v12_final.parquet -m "v12 final"; done

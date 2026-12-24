@@ -1,5 +1,5 @@
 """Chấm bước sửa giật trên 1 đoạn có GT, nhiều bộ ngưỡng một lượt (CD-O như formhoi_eval nhưng thưa frame, chỉ dùng CPU).
-   CUDA_VISIBLE_DEVICES= python track1_submit/fix_jumps_test.py 117      → "ep | gốc, mặc định, nới lỏng, chỉ trung vị, chỉ mask | số frame bỏ" """
+   CUDA_VISIBLE_DEVICES= python track1_submit/fix_jumps_test.py 117      → "ep | gốc, luật cũ, luật mới (không thay bằng vị trí khớp mask kém hơn) | số frame bỏ" """
 import sys, json, importlib.util
 from pathlib import Path
 import numpy as np, torch, trimesh
@@ -18,6 +18,6 @@ gl = M._sample_mesh_surface(*mesh(q / "object_mesh/output_aligned.glb"), 1024, 0
 G = np.einsum("tij,pj->tpi", P[fr, :3, :3], gl) + P[fr, None, :3, 3]
 cd = lambda R, t: np.mean(M.symmetric_chamfer_distance(M.apply_similarity_transform(D[2] * np.einsum("tij,pj->tpi", R[fr], pl) + t[fr, None], sim), G)) * 100
 out, n = [cd(D[0], D[1])], []
-for kw in [dict(), dict(lat_m=.25, dev=.2), dict(lat_m=9), dict(dev=9)]:
+for kw in [dict(back=False), dict()]:
     R, t, _, ok = J.fix(*D, **kw); out.append(cd(R, t) if (~ok).any() else out[0]); n.append(int((~ok).sum()))
 print(E, *["%.2f" % x for x in out], "| bỏ", n)

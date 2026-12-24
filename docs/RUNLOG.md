@@ -147,3 +147,9 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 - v12 dùng một quy trình cho mọi đoạn, không dò điểm Kaggle từng đoạn như v9/v10; chỉ nộp một lần mỗi chỉ số. Đóng gói lại chỉ đổi link commit, toạ độ giống hệt bản đã duyệt.
 - CD-H kém 0.16 cm, chưa rõ vì sao (thân được chạy lại với mask mới). Đầu bảng CD-O 15.45 nên còn khoảng 5 cm.
 - Bài học: sửa tận gốc (đúng vật, mesh tốt, CARI4D tìm lại mọi frame) hơn hẳn chọn kết quả theo điểm. Kaggle CLI để trong thư mục tạm bị dọn, phải cài lại.
+
+### 24/12 21:46 — v13: sửa ep27, ep1 (CHƯA nộp)
+- ep27: SAM2 small bỏ rơi mặt bàn từ frame 261. `merge_mask.py` giữ small làm gốc, chỉ lấy SAM2 large từ lúc small đột ngột rơi mảng. 23 đoạn có GT: không đổi đoạn nào. Lệch tâm p90 13 → **5 cm**, nửa sau đúng hướng.
+- ep1: `fix_jumps` xoá nhầm cú nhấc vòng nhanh; nay không thay frame bằng vị trí khớp mask kém hơn trên 10 cm. Frame 159 lệch 32 → 12 cm, nhưng vòng còn sai độ nghiêng. 14 đoạn GT giữ 12.12 cm.
+- v13 chỉ khác v12 ở ep1, 11, 27; TB trung vị 2.53 → 2.43 cm. CD-H tăng 0.16 ở v12 là dao động do căn theo frame đầu; làm mượt thân mạnh hơn không giúp (9.08 → 9.05 cm, 11/23 đoạn tốt lên).
+- Bài học: model to hơn không phải lúc nào cũng tốt hơn (large tràn nền ở ep122, mất vật ở ep105). Mesh SAM 3D cần ~19 GB VRAM, đừng chạy cùng lúc với mask.
