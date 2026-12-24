@@ -6,10 +6,9 @@ Mỗi mục: làm gì → kết quả → bài học. Lệnh chạy: `COMMANDS.m
 
 | Phần | Kết quả tốt nhất | Tình trạng |
 |---|---|---|
-| Track 1: video → người + vật 3D | Kaggle: thân 15.47 cm, vật 27.48 cm (NVIDIA 15.6 / 23.2) | đang cải thiện vật |
+| Track 1: video → người + vật 3D | Kaggle v12 (24/12): thân 15.63 cm, vật **20.77 cm** (NVIDIA 15.6 / 23.2) | vật đã qua baseline; nộp muộn, không xếp hạng |
 | Track 1 chấm tại chỗ (FORM-HOI, 16 clip) | thân 8.4 cm, vật 22.7 cm; không so được với Kaggle | dùng để thử ý tưởng |
 | Track 1, chọn vật mới + CARI4D tìm lại mọi frame (14 clip CARI4D chưa học) | vật 12.1 cm, cách của mình 19.4, thắng 11/14 | cần kiểm trên clip chưa từng thấy |
-| Track 1, bản v12 cho 30 đoạn thi | tâm vật lệch mask 2.5 cm (v10 7.5); chưa có điểm Kaggle | đóng gói xong, chờ duyệt để nộp |
 | Track 3: robot tay Sharpa, 20 bài chấm | AUC 0.467, thành công 2/20 | tạm dừng, chưa nộp |
 | Demo A: video điện thoại → robot | 73.2 % trên clip tự quay | xong bản thử |
 | Track 2: robot G1 | 0 % (chỉ train khoảng 6 % ngân sách) | dừng |
@@ -142,3 +141,9 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 - Lệch tâm vật so với mask (TB trung vị, không GT, không đo độ sâu/hướng): v10 7.5 → v11 2.9 → v12 **2.5 cm**. So v10: tốt hơn 18, bằng 6, kém 6 (ep5, 21, 24, 27, 28, 29; mỗi đoạn kém 1–2 cm).
 - Độ phủ mask (IoU) v11 → v12: ep11 0.45 → **0.76**, ep25 0.36 → **0.64**, ep8 0.65 → 0.75, ep18 0.69 → 0.74, ep7 0.79 → 0.79, ep5 0.77 → 0.74 (bát 33 → 28 cm, khớp cỡ ở ep3, ep4; chưa rõ tốt hay xấu).
 - Còn sót: ep27 (mask mất mặt bàn nửa sau), ep1 quanh frame 159. Bài học: mesh hỏng thì chỉnh hướng không cứu được; các đoạn cùng vật là cách kiểm mesh tốt nhất khi không có GT.
+
+### 24/12 18:18 — Nộp v12 lên Kaggle (user duyệt), commit 85be2c0 nhánh `track1-v12`
+- Điểm (v10j → v12): CD-O 27.48 → **20.77 cm** (NVIDIA 23.2) · CD-H 15.47 → 15.63 (NVIDIA 15.6) · ACC-H 0.399 → 0.385 · ACC-O 0.739 → 0.728 · PEN 0.0040 → 0.0038.
+- v12 dùng một quy trình cho mọi đoạn, không dò điểm Kaggle từng đoạn như v9/v10; chỉ nộp một lần mỗi chỉ số. Đóng gói lại chỉ đổi link commit, toạ độ giống hệt bản đã duyệt.
+- CD-H kém 0.16 cm, chưa rõ vì sao (thân được chạy lại với mask mới). Đầu bảng CD-O 15.45 nên còn khoảng 5 cm.
+- Bài học: sửa tận gốc (đúng vật, mesh tốt, CARI4D tìm lại mọi frame) hơn hẳn chọn kết quả theo điểm. Kaggle CLI để trong thư mục tạm bị dọn, phải cài lại.

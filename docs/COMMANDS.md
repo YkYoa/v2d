@@ -12,7 +12,8 @@ Các mục sau giải thích từng bước và cả những thứ đã thử. M
 | Thử 1 clip, không đè kết quả cũ | `bash server/ssh_lab3.sh 'OUT=outputs/formhoi_repro bash ~/v2d/server/t1_repro_best.sh 113'` | laptop → lab_3 |
 | Xem điểm | `bash server/ssh_lab3.sh 'grep REPRO ~/v2d/m3/outputs/repro.log'` | laptop |
 | Video so sánh | `bash server/ssh_lab3.sh 'bash ~/v2d/server/t1_formhoi_video.sh 107'` rồi `bash server/ssh_lab3.sh 'cat ~/v2d/m3/outputs/formhoi/ep107_compare.mp4' > ep107.mp4` | laptop |
-| Track 1 trên Kaggle (v10: 15.47 / 27.48) | mục 4.1 → 4.4 theo thứ tự | server |
+| Track 1 trên Kaggle, bản tốt nhất (v12: 15.63 / 20.77) | `t1_real_run.sh` → `t1_mesh_multi/pool/swap.sh` → `t1_real_pack.sh` | lab_3 |
+| Track 1 bản cũ (v10: 15.47 / 27.48) | mục 4.1 → 4.4 theo thứ tự | server |
 | Track 3 (AUC 0.467) | mục "Track 3 — so sánh các bản train & chọn best-of" | lab_3 |
 
 Nếu chưa có dữ liệu: `cd ~/v2d && bash server/formhoi_fetch.sh` (27 GB, cần `HF_TOKEN` trong `.env` và đã chấp nhận điều khoản trên Hugging Face).
@@ -718,6 +719,9 @@ for g in 0 3 6 9 12 15 18 21 24 27; do bash ~/v2d/server/t1_mesh_pool.sh t1real 
 bash ~/v2d/server/t1_mesh_swap.sh 0 3 6 9 12 15 18 21 24 27   # chỉ thay mesh hỏng nặng, bản cũ giữ trong old_mesh_*; in danh sách SWAP
 bash ~/v2d/server/t1_real_run.sh 5 7 8 11 18 25   # chạy lại CARI4D cho các đoạn vừa thay mesh, ~2 giờ
 bash ~/v2d/server/t1_real_pack.sh   # sửa giật + chỉnh hướng 30 đoạn → đóng gói track1_submission_v12.parquet (đổi tên: TAG=…) → video so với v10. Trước khi nộp thật phải đặt COMMIT=<url commit chứa code này>
+# [laptop] nộp Kaggle (CHỈ khi user duyệt): cài CLI rồi nộp 5 chỉ số; file phải được đóng gói với COMMIT đúng
+python -m venv <tmp>/kg && <tmp>/kg/Scripts/python -m pip install kaggle pip-system-certs; set -a; . ./.env; set +a
+for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v12_final.parquet -m "v12 final"; done
 # video của mình | vật CARI4D
 .venv/bin/python track1_submit/formhoi_video.py --run outputs/formhoi/ep107_moge --gt data/formhoi_t1/gt/episode_000107.json --var "cua minh:mhr_fit_s3d_sm9.npz:object_track_s3d_full.npz" --var "vat CARI4D (mesh GT):mhr_fit_s3d_sm9.npz:track_c4d_gt_obj.npz:object_c4d_gt.glb" -o outputs/formhoi/ep107_c4d.mp4
 ```
