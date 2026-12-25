@@ -9,5 +9,5 @@ tree() { local p; for p in "$@"; do echo $p; tree $(pgrep -P $p); done; }
 L=$(tree $(roots) | sort -un | grep -vx $$); echo "$(date '+%F %T') dừng:"; [ -n "$L" ] && ps -o pid,etime,args -p $(echo $L | tr ' ' ,) | cut -c1-130
 [ -n "${DRY:-}" ] && exit 0
 touch outputs/.stop_gpu; [ -d m3/outputs/formhoi_views ] && touch m3/outputs/formhoi_views/STOP
-[ -n "$L" ] && kill $L 2>/dev/null; sleep 15; L=$(tree $(roots) | sort -un | grep -vx $$); [ -n "$L" ] && kill -9 $L 2>/dev/null; sleep 5
+[ -n "$L" ] && kill $L 2>/dev/null; sleep 15; L=$( { for p in $L; do kill -0 $p 2>/dev/null && echo $p; done; tree $(roots); } | sort -un | grep -vx $$); [ -n "$L" ] && kill -9 $L 2>/dev/null; sleep 5
 echo "$(date '+%F %T') còn lại: $(roots | wc -l) tiến trình | GPU trống $(nvidia-smi --query-gpu=memory.free --format=csv,noheader)"; echo STOP_DONE
