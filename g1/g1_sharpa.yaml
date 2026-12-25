@@ -1,0 +1,8 @@
+# G1 (chân + eo khoá) + Sharpa Wave — xem g1/g1_sharpa.py, URDF do g1/make_urdf.py sinh ra
+_target_: flash_chord.embodiments.g1_sharpa.G1Sharpa
+config:
+  _target_: flash_chord.embodiments.g1_sharpa.G1SharpaConfig
+  arm_feedback_scale: 1.0
+  gravity_compensation: true
+  interpolated_frame_position_tolerance: null
+  interpolated_frame_orientation_tolerance: null
