@@ -745,7 +745,7 @@ nohup setsid bash ~/v2d/server/t1_real_v13.sh > ~/v2d/m3/outputs/v13.log 2>&1 < 
 python track1_submit/smooth_test.py 113 9 15 31   # thử cửa sổ làm mượt thân trên đoạn có GT (kết luận: giữ 9)
 # [laptop] nộp Kaggle (CHỈ khi user duyệt): cài CLI rồi nộp 5 chỉ số; file phải được đóng gói với COMMIT đúng
 python -m venv <tmp>/kg && <tmp>/kg/Scripts/python -m pip install kaggle pip-system-certs; set -a; . ./.env; set +a
-for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v13_final.parquet -m "v13"; done
+for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v14_final.parquet -m "v14"; done
 # video của mình | vật CARI4D
 .venv/bin/python track1_submit/formhoi_video.py --run outputs/formhoi/ep107_moge --gt data/formhoi_t1/gt/episode_000107.json --var "cua minh:mhr_fit_s3d_sm9.npz:object_track_s3d_full.npz" --var "vat CARI4D (mesh GT):mhr_fit_s3d_sm9.npz:track_c4d_gt_obj.npz:object_c4d_gt.glb" -o outputs/formhoi/ep107_c4d.mp4
 ```

@@ -6,8 +6,8 @@ Mỗi mục: làm gì → kết quả → bài học. Lệnh chạy: `COMMANDS.m
 
 | Phần | Kết quả tốt nhất | Tình trạng |
 |---|---|---|
-| Track 1: video → người + vật 3D | Kaggle v13 (25/12): thân 15.63 cm, vật **20.66 cm** (NVIDIA 15.6 / 23.2) | vật đã qua baseline; nộp muộn, không xếp hạng |
-| Track 1 v14: giảm giật vật + tay lún vào vật (chưa nộp) | 14 clip GT: ACC-O 0,653 → 0,074, PEN 0,0019 → 0,0002; CD-H 9,64 → 9,73 | chờ user duyệt |
+| Track 1: video → người + vật 3D | Kaggle v14 (25/12): thân 15,79 cm, vật 20,72 cm (NVIDIA 15,6 / 23,2), giật vật 0,091, PEN 0,00037 | vật đã qua baseline; nộp muộn, không xếp hạng |
+| Track 1 v14: giảm giật vật + tay lún vào vật (đã nộp) | 14 clip GT: ACC-O 0,653 → 0,074, PEN 0,0019 → 0,0002; CD-H 9,64 → 9,73 | ACC-O, PEN gần nhưng chưa tới giữa bảng |
 | Track 1 chấm tại chỗ (FORM-HOI, 16 clip) | thân 8.4 cm, vật 22.7 cm; không so được với Kaggle | dùng để thử ý tưởng |
 | Track 1, chọn vật mới + CARI4D tìm lại mọi frame (14 clip CARI4D chưa học) | vật 12.1 cm, cách của mình 19.4, thắng 11/14 | cần kiểm trên clip chưa từng thấy |
 | Track 3: robot tay Sharpa, 20 bài chấm | Kaggle (25/12): AUC **0.430**, SP-SR 0.30, MP-SR 0.05, MPPE 12.8 cm | đã nộp lần đầu; dưới trung vị bảng (AUC 0.481, tải lại 25/12, 50 đội) |
@@ -264,3 +264,8 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 - Ma sát 1,0: nồi 0,3 / 0,6 / 1,0 kg = 91→90, 79→82, 10→32. Ma sát 0,6: 30→58, 10→50, 0,4→9. Trung bình 36,8 → 53,7 %, điều kiện gốc 90 % → nhận p2 theo luật chốt trước.
 - Giá phải trả: kém chính xác hơn, sai lệch nồi 1,6 → 2,5 cm; số lượt giữ < 5 cm mọi lúc 54 % → 0 %. G2 chưa xong theo tiêu chí đó.
 - Video cùng điều kiện: `g1/compare_video.py`. Đang chạy ep37 (thìa) cùng cách, 2 bước: `g1_two_stage.sh`, khối lượng 0,05–0,4 kg vì thìa nhẹ.
+
+### 25/12 20:30 — Nộp Track 1 v14 (user duyệt), nhánh `track1-v14-g1-sharpa`
+- v13 → v14: ACC-O 0,725 → **0,091**, PEN 0,0039 → **0,00037**, ACC-H 0,385 → **0,203**, CD-H 15,63 → 15,79 (kém 0,16), CD-O 20,66 → 20,72 (kém 0,07).
+- Hạng nếu được tính: ACC-O 54 → 41/59, PEN 52 → 39/59, ACC-H 49 → 46/59, CD-H 51 → 52/60, CD-O 22/59. Trung vị ACC-O 0,074, PEN 0,00008 → chưa tới giữa bảng.
+- PEN dự đoán 0,0002, thật 0,00037: hệ số 0,75 suy từ bản chưa sửa không còn đúng khi phần xuyên còn lại rất nhỏ.
