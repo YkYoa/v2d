@@ -7,8 +7,9 @@ os.environ.setdefault("OMP_NUM_THREADS", "1"); os.environ.setdefault("OPENBLAS_N
 import pandas as pd, pyarrow as pa, pyarrow.parquet as pq
 from concurrent.futures import ProcessPoolExecutor
 from scipy.spatial.transform import Rotation as Rt
-from scipy.ndimage import maximum_filter1d, gaussian_filter1d
+from scipy.ndimage import maximum_filter1d, gaussian_filter1d, median_filter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from g1_kin import Robot, Arm, SIDES
+CALM = os.environ.get("CALM", "0") == "1"                                 # CALM=1: lọc cổ tay lúc không cầm (calm_hand)
 DIG = ("thumb", "index", "middle", "ring", "pinky"); wx = lambda q: np.asarray(q)[..., [1, 2, 3, 0]]; xw = lambda q: np.asarray(q)[..., [3, 0, 1, 2]]
 SAMPLE = os.path.expanduser("~/v2d/video_to_data/robotic_grounding/source/robotic_grounding/robotic_grounding/assets/human_motion_data/ego_recon/processed/sequence_id=tissue_box_simple/robot_name=vega_sharpa/data.parquet")
 
@@ -20,11 +21,16 @@ def load(task):
     p = sorted(glob.glob(f"{task}/processed/sequence_id=*/robot_name=sharpa_wave/data.parquet"))[0]; d = pq.read_table(p).to_pylist()[0]; A = lambda c: np.asarray(d[c], float); n = len(d["robot_right_wrist_position"])
     H = {s: (A(f"robot_{s}_wrist_position"), Rt.from_quat(wx(A(f"robot_{s}_wrist_wxyz"))).as_matrix()) for s in SIDES}
     raw = d["raw_motion_file"].replace("/data2/huyhoang/v2d", "/home/hoangpham/v2d"); z = np.load(raw, allow_pickle=True); idx = np.minimum(np.arange(n), len(z["hold_right"]) - 1)
-    hold = {s: z[f"hold_{s}"].reshape(len(z["hold_right"]), -1).any(1)[idx] for s in SIDES}; o0 = np.asarray(d["object_body_position"], float)[0].mean(0)
+    hold = {s: z[f"hold_{s}"].reshape(len(z["hold_right"]), -1).any(1)[idx] for s in SIDES}; H = {s: (calm_hand(H[s][0], hold[s], d["fps"]) if CALM else H[s][0], H[s][1]) for s in SIDES}; o0 = np.asarray(d["object_body_position"], float)[0].mean(0)
     us = glob.glob(f"{task}/reconstructed_stage/*_support.usda")[0]; m = re.findall(r"translate = \(([^)]*)\)", open(us).read()); assert len(m) == 1, "mặt bàn có khối phụ — chưa hỗ trợ"
     c = np.array([float(x) for x in m[0].split(",")]); tz = c[2] + .005; lift = {s: raise_hand(np.asarray(d[f"robot_{s}_frames"], float)[:, 2:, 2] - tz, H[s][0][:, 2] - tz, hold[s], d["fps"]) for s in SIDES}
     H = {s: (H[s][0] + lift[s][:, None] * [0, 0, 1.], H[s][1]) for s in SIDES}; v = (z["obj_pos_all"][0].mean(0) - z["cam_t_wc"][0])[:2]
     return dict(d=d, H=H, hold=hold, obj=o0, tz=tz, yaw=np.arctan2(v[1], v[0]), usda=us, sup=c, n=n, lift=lift)
+
+def calm_hand(p, hold, fps):                                             # tay KHÔNG cầm: lọc trung vị 0,75 s rồi làm mượt → bỏ cú nhảy do nhiễu độ sâu MediaPipe; frame đang cầm giữ nguyên, chuyển tiếp 0,15 s
+    n = int(fps); hold = np.array([hold[t:t + n + 1].any() for t in range(len(hold))])          # 1 giây trước mỗi lần cầm cũng giữ nguyên: đoạn tiến tới nắm cần chính xác
+    k = int(.375 * fps); q = gaussian_filter1d(median_filter(p, (2 * k + 1, 1), mode="nearest"), .1 * fps, axis=0); j = max(int(.15 * fps), 1); w = np.convolve(np.pad((~hold).astype(float), j, "edge"), np.ones(2 * j + 1) / (2 * j + 1), "valid") * ~hold
+    return p + (q - p) * w[:, None]
 
 def raise_hand(z, palm, hold, fps):                                      # tay nghỉ trong mẫu hay nằm dưới mặt bàn → nâng để khung thấp nhất ≥ 1,2 cm, gốc bàn tay ≥ 6 cm; mượt; frame đang cầm (và 0,2 s quanh đó) giữ nguyên
     need = np.maximum(np.maximum(.012 - z.min(1), 0.06 - palm), 0); k = max(int(.15 * fps), 1); need = gaussian_filter1d(maximum_filter1d(need, 2 * k + 1), k); free = gaussian_filter1d((~maximum_filter1d(hold.astype(int), 2 * k + 1).astype(bool)).astype(float), k)

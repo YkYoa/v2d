@@ -775,7 +775,26 @@ EP=ep28 STEP=eval bash g1_train.sh                                              
 EP=ep28 TAG=p2 INIT=outputs/g1/ep28/policy_p1/state_19999744.safetensors STEPS=40000000 DR_MASS=0.2,1.0 DR_MU=0.5,1.2 WAIT_MIB=17000 nohup setsid bash g1_train.sh > outputs/g1/ep28_p2.log 2>&1 &   # train tiếp với khối lượng + ma sát ngẫu nhiên (g1/run_dr.py), chỉ bắt đầu khi GPU trống ≥ 17 GB
 python g1/robust_eval.py ep28 white_pot --tag p2 --mass 0.3 0.6 1.0 --mu 1.0 0.6      # (flash_chord/.venv) chấm bản p2 cùng 6 điều kiện
 python g1/compare_video.py ep28 p1 p2 0.6 0.6 438                                     # (flash_chord/.venv) video trước/sau, cùng khối lượng + ma sát, mỗi bên một lượt
+FP=video_to_data/robotic_grounding/flash_chord/.venv/bin/python                       # venv có MuJoCo
+$FP track3/rest_pose_fix.py recon_final.npz recon_rest.npz                            # vật chưa ai cầm mà tự đổ → thế nằm vững khớp video nhất, một luật cho 20 bài (~10 giây; RA = "-" để chỉ kiểm)
+$FP track3/retarget_multi.py --recon outputs/track3/eval_ep37/recon_rest.npz --seq t3r37 --out outputs/phone_demo/t3r37/task --tip-snap 0.03 --snap-human --snap-depth=-0.004   # recon đã sửa → mẫu tay bay
+m3/.venv/bin/python g1/make_ref.py make outputs/phone_demo/t3r37/task g1ep37 outputs/g1/ep37 --table 0.85   # → mẫu G1
+$FP g1/settle_check.py ep37                                                           # chốt chặn: vật ở frame 0 có tự đổ không (g1_two_stage.sh tự chạy bước này)
 EP=ep37 DR_MASS=0.05,0.4 nohup setsid bash g1_two_stage.sh > outputs/g1/ep37_two.log 2>&1 &   # (server/g1_two_stage.sh) bài khác: p1 rồi p2 tự nối nhau
+python g1/robust_eval.py ep37 wooden_spoon --tag p2 --mass 0.05 0.1 0.2 0.3 0.4 --mu 1.0 0.6   # (flash_chord/.venv) chấm 10 điều kiện; muốn nhanh thì chia --mass ra nhiều lệnh chạy song song (đừng chia --mu: dùng chung thư mục tạm)
+python g1/compare_video.py ep37 p1 p2 0.1 1.0 296                                     # (flash_chord/.venv) video bước 1 | bước 2
+EP=ep37 TAG=p3 INIT=outputs/g1/ep37/policy_p2/state_40000000.safetensors STEPS=60000000 DR_MASS=0.05,0.4 DR_MU=0.5,1.2 WAIT_MIB=17000 nohup setsid bash g1_train.sh > outputs/g1/ep37_p3.log 2>&1 &   # train tiếp bước 3 (~52 phút)
+python g1/fail_phase.py ep37 wooden_spoon p2 0.1 1.0                                  # (flash_chord/.venv) hỏng lúc nhấc, lúc giữ hay sau khi đặt; vì lệch vị trí hay hướng
+CALM=1 m3/.venv/bin/python g1/make_ref.py make outputs/phone_demo/t3r37/task g1ep37d outputs/g1/ep37d --table 0.85   # mẫu có đường cổ tay lọc nhiễu lúc không cầm (đang thử)
+EP=ep37d TAG=c4 INIT=outputs/g1/ep37/policy_p2/state_40000000.safetensors STEPS=60000000 DR_MASS=0.05,0.4 DR_MU=0.5,1.2 WAIT_MIB=17000 nohup setsid bash g1_train.sh > outputs/g1/ep37d_c4.log 2>&1 &   # train c4 từ p2 trên mẫu đó
+python g1/fail_when.py ep37 p2                                                        # (flash_chord/.venv) policy hỏng từ frame nào, vật lệch bao nhiêu theo thời gian
+```
+
+## Hẹn giờ dừng train (chạy trên từng server)
+```bash
+DRY=1 bash server/stop_at.sh now                                                      # chỉ liệt kê những bài sẽ bị dừng
+nohup setsid bash server/stop_at.sh 06:00 > outputs/stop_at.log 2>&1 < /dev/null &    # dừng mọi bài GPU của mình lúc 06:00, để lại cờ outputs/.stop_gpu
+rm -f outputs/.stop_gpu m3/outputs/formhoi_views/STOP                                 # xoá cờ khi muốn chạy lại
 ```
 
 ## Track 3 — công thức mới 25/12 (lab_3, ~/v2d): từ recon tới so sánh, theo thứ tự

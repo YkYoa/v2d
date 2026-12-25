@@ -269,3 +269,32 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 - v13 → v14: ACC-O 0,725 → **0,091**, PEN 0,0039 → **0,00037**, ACC-H 0,385 → **0,203**, CD-H 15,63 → 15,79 (kém 0,16), CD-O 20,66 → 20,72 (kém 0,07).
 - Hạng nếu được tính: ACC-O 54 → 41/59, PEN 52 → 39/59, ACC-H 49 → 46/59, CD-H 51 → 52/60, CD-O 22/59. Trung vị ACC-O 0,074, PEN 0,00008 → chưa tới giữa bảng.
 - PEN dự đoán 0,0002, thật 0,00037: hệ số 0,75 suy từ bản chưa sửa không còn đúng khi phần xuyên còn lại rất nhỏ.
+
+### 25/12 22:15 — G1 ep37 (thìa) đạt 0 %: lỗi mẫu, không phải lỗi train
+- p1 và p2 đều 0/256 lượt. `g1/fail_when.py` cho thấy thìa tự lật 115° trong 0,6 giây đầu, chưa tay nào chạm. Bản dựng đặt thìa dựng nghiêng 74° ở frame 0–25, trong video thìa nằm phẳng.
+- Sửa bằng một luật chung (`track3/rest_pose_fix.py`): vật chưa ai cầm mà thả ra tự đổ → thay bằng thế nằm vững khớp mặt nạ video nhất. 20 bài: 16 bài vững, 4 bài tự đổ. Sửa ep37 (IoU 0,546 → 0,706) và ep16 (0,526 → 0,556); ep19, 30 không nhận vì chổi đứng thật (IoU mới thấp hơn).
+- Mẫu G1 ep37 mới còn dùng tay đã sửa phía ngón cái (`recon_grip3`); mẫu cũ dùng tay mà robot tay bay cũng không nhấc được. Đổi 2 thứ cùng lúc nên sẽ không tách được phần nào giúp nhiều hơn.
+- Bài học: xem vật có đứng yên khi không ai chạm TRƯỚC khi train (mất ~2 giờ GPU). `g1_two_stage.sh` giờ chạy `g1/settle_check.py` và dừng nếu vật tự đổ.
+- Đang train lại từ 22:09, cùng seed, số bước và điều kiện. Track 3 ep37, 16 đã nộp vẫn học theo thế thìa cũ, chưa train lại.
+
+### 26/12 00:05 — G1 ep37 train lại trên mẫu đã sửa: nhấc được thìa
+- Bộ chấm NVIDIA, 256 lượt, thìa 0,3 kg: mẫu cũ 0 % → mẫu mới p1 0 %, p2 **41 %**. p1 chỉ gạt thìa đi, p2 nhấc theo mẫu (cao 28 cm) rồi đặt xuống.
+- p2 theo khối lượng 0,05 / 0,1 / 0,2 / 0,3 / 0,4 kg: ma sát 1,0 = 59 / 62 / 52 / 45 / 22 %, ma sát 0,6 = 50 / 42 / 23 / 12 / 3 %; trung bình 10 điều kiện 37,0 %. Chỉ tính vị trí thìa < 10 cm: 53,4 %.
+- Chưa đạt G2: hầu như không lượt nào < 5 cm mọi lúc; trơn thì hay tuột. Khối lượng thìa thật chưa cân.
+- Đang chạy p3 (thêm 20M bước, cùng điều kiện). Luật chốt trước: nhận p3 chỉ khi trung bình 10 điều kiện > 37,0 %.
+- Bài học: p1 0 % không có nghĩa là hỏng; ep37 chỉ nhấc được ở bước 2, khi hết trợ lực ảo và có khối lượng nhẹ hơn.
+
+### 26/12 01:05 — G1 ep37: train thêm (p3) không giúp; lỗi còn lại nằm ở đường tay trong mẫu
+- p3 (thêm 20M bước) trung bình 10 điều kiện 35,8 % so với p2 37,0 % → giữ p2 theo luật. Nhiễu chấm lại cùng điều kiện khoảng ±4 điểm.
+- `g1/fail_phase.py`, thìa 0,1 kg: nhấc được 99 %, giữ tới cuối 96 %; hỏng nhiều nhất là SAU khi đặt (22 %), quanh bước 202–217 thìa bị kéo ~5 cm lúc tay rời đi.
+- Thử mở ngón trước khi rút tay: 62 → 30 % rồi 38 % → bỏ. Gốc rễ hơn: cổ tay trong mẫu nhảy 11 → 3 → 14 cm trong 0,4 giây sau khi đặt (nhiễu độ sâu), video thì tay đặt yên.
+- Lọc cổ tay lúc không cầm (`CALM=1`, `make_ref.py`): policy cũ hỏng sau khi đặt 22 → 11 % nhưng nắm hụt nhiều hơn vì chưa học đường tay mới → đang train c3 từ p2, đúng 20M bước như p3.
+- Luật chốt trước: nhận c3 nếu trung bình 10 điều kiện > 40 %. Các số thử nhanh dùng chính bài này nên phải kiểm lại trên bài khác trước khi áp cho mọi bài.
+
+### 26/12 02:00 — G1 ep37: lọc cổ tay (c3) không nhận, thử bản hẹp hơn (c4)
+- c3 trung bình 10 điều kiện 29,2 % (p2 37,0, p3 35,8), dưới mốc 40 % → không nhận. Hỏng sau khi đặt 22 → 7 %, nhưng hỏng lúc nhấc + giữ 14 → 31 %.
+- Vì bộ lọc làm nhoè cả đoạn tay tiến tới nắm. c4: giữ nguyên 1 giây trước mỗi lần cầm, còn lại lọc như cũ; train từ p2, 20M bước, cùng mốc nhận > 40 %.
+- Đây là lần thử thứ 4 trên cùng một bài (mở ngón ×2, c3, c4) → nếu c4 đạt vẫn phải kiểm trên bài khác mới coi là thật.
+
+### 26/12 02:05 — Hẹn dừng mọi bài train lúc 06:00 (user yêu cầu)
+- `server/stop_at.sh 06:00` chạy trên cả lab_3 và lab_1, laptop tắt vẫn dừng. Track 3 (13 bài) dự kiến 08:00 nên sẽ dở dang, phần còn lại chạy tiếp khi user cho phép.

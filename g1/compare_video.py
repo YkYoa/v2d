@@ -28,7 +28,7 @@ for i in range({N}):
     f=[x.read()[1] for x in c]
     if any(x is None for x in f): break
     f=[cv2.resize(x,(640,480)) for x in f]
-    for x,t in zip(f,('TRUOC ({A})','SAU ({B})')): cv2.putText(x,f'{{t}}  noi {kg} kg, ma sat {mu}',(14,30),0,.7,(255,255,255),2,cv2.LINE_AA)
+    for x,t in zip(f,('TRUOC ({A})','SAU ({B})')): cv2.putText(x,f'{{t}}  vat {kg} kg, ma sat {mu}',(14,30),0,.7,(255,255,255),2,cv2.LINE_AA)
     v=np.hstack(f); w.write(v)
     if i%55==20: S.append(v)
 w.release(); cv2.imwrite('{W}/tmp/g1cmp/m.jpg',np.vstack([np.hstack(S[k:k+2]) for k in range(0,len(S)//2*2,2)]))"""], check=True)
