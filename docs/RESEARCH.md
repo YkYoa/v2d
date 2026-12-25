@@ -89,3 +89,16 @@ Nguồn: `leaderboard.json` của https://github.com/MVerghese/v2d-leaderboard-d
 - Số báo cáo: CARI4D trên InterCap, Chamfer kết hợp 12.88 → 10.64 cm khi thêm FORM-HOI (−17%); InterDiff 16.63 → 11.86 cm; CHORD có reference 78.3% vs 10.7% không reference.
 - Đội Track 1 hạng 1 (Rice RobotPI) dùng mạng thời gian huấn luyện trên FORM-HOI để sửa SAM 3D Body; hạng 2 fine-tune trên FORM-HOI. Track 3 không đội nào nhắc FORM-HOI.
 - Nguồn: https://huggingface.co/datasets/nvidia/form-hoi · https://nvidia-isaac.github.io/FORM-HOI/ · https://arxiv.org/abs/2612.15683 · https://nvlabs.github.io/CARI4D/
+
+## VLA dùng point cloud / độ sâu (tra 25/12/2026)
+- **UniDex** (CVPR 2026) https://arxiv.org/abs/2603.22264 · mã https://github.com/unidex-ai/UniDex · trọng số https://huggingface.co/UniDex-ai/UniDex — sát bài của mình nhất: video người đội đầu → 8 loại bàn tay nhiều ngón; đầu vào point cloud màu **một góc nhìn**; hành động 82 số (mỗi bàn tay 32 ô, Sharpa 22 khớp nhưng chưa có sẵn); 50 lượt mẫu mỗi bài; 81 % so với π0 38 %.
+- Any3D-VLA https://arxiv.org/abs/2602.00807 — trộn point cloud từ mô phỏng, cảm biến và ước lượng khi train để bớt lệch miền; robot thật 62,5 % so với 33,3 %, nhưng thua π0.5 trên LIBERO. Tay kẹp, một camera.
+- AugVLA-3D https://arxiv.org/abs/2602.10698 — gắn nhánh 3D vào GR00T, train trên một 4090; mô phỏng chỉ tăng 43 → 46 % (30 mẫu) và 50 → 54 % (100 mẫu).
+- PointACT https://arxiv.org/abs/2605.21414 — point cloud RGB-D một camera, tay kẹp. iDP3 https://arxiv.org/abs/2410.10803 — robot hình người, point cloud từ camera đầu, không cần hiệu chỉnh camera, không hiểu ngôn ngữ.
+- Being-M0.7 https://arxiv.org/abs/2610.11283 — G1 + tay nhiều ngón + SONIC, chỉ dùng ảnh RGB + trạng thái robot, chạy trên một 4090.
+- GR00T N1.7: tài liệu chỉ ghi đầu vào ảnh RGB, không thấy hỗ trợ độ sâu.
+
+## GR00T 2, SONIC, LoNG (tra 25/12/2026)
+- **GR00T 2** (NVIDIA GEAR, 11/2026) https://research.nvidia.com/labs/gear/gr00t-2/ — mô hình vừa đoán vài khung hình tới vừa đoán hành động. Train: 402.730 giờ video người đội đầu, 23.500 giờ robot (có Sharpa, Wuji, G1). Robot hai tay Sharpa: chưa mẫu nào 40 %, 1 mẫu 71 %, 5 mẫu 95 % (50 bài). LoRA 30 phút trên một RTX 5090. Bản Lightning 2 tỉ tham số cho G1: 38 ms trên 5090, 124 ms trên Jetson Thor, ra lệnh cho SONIC. Đầu vào ảnh nhiều camera + trạng thái + câu lệnh, không nói tới độ sâu. Mã ghi "tháng 12", tới 25/12 chưa thấy; giấy phép chưa công bố.
+- **SONIC / GEAR-SONIC** https://github.com/NVlabs/GR00T-WholeBodyControl — điều khiển 29 khớp thân G1, 50 Hz; nhận 3 điểm (2 cổ tay + đầu) hoặc 64 số từ GR00T; không nhìn ảnh, không điều khiển ngón Sharpa. Mã Apache 2.0. Train lại cần rất nhiều GPU (khuyên 64+).
+- **LoNG** (ETH Zurich RSL + Flexion Robotics, nộp 9/12/2026) https://arxiv.org/abs/2612.15247 — G1 tự đi tới đích, vượt bậc, né vật cản, tự ngoái cổ nhìn đường. RL (PPO) một giai đoạn, không cần động tác mẫu; đầu vào: 1 camera độ sâu → lưới độ cao quanh robot, cảm biến khớp, đích đến; ra 23 khớp thân + 2 khớp cổ (cổ lắp thêm). Mô phỏng tới đích 80,9 %. Không có thao tác tay, không có ngôn ngữ. Chưa thấy mã.

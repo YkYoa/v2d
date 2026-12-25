@@ -19,6 +19,20 @@
 - Sau challenge: xem `docs/POST_CHALLENGE_PLAN.md` (Demo B policy trên R-Car X5H → Demo A video điện thoại → robot trong sim)
 - [x] M4 (laptop) — export ONNX + int8 NNCF/OpenVINO đạt AbsRel 0.5%, 7.5 FPS CPU; [x] M4 export policy thật → ONNX (`deploy/export_flashsac_onnx.py`): khớp JAX fp32 6.4e-6, 0.095 ms/step CPU, vòng kín trong sim MPPE 0.62 cm / success 92.4 %; [ ] M4 board thật: **Renesas R-Car X5H** (user chốt 12/11, chưa có board)
 
+## Mục tiêu cuối (user chốt 25/12/2026): video người → dữ liệu huấn luyện VLA cho Unitree G1 + tay Sharpa
+Quay video → động tác mẫu → policy RL "thầy" → **nhiều lượt chạy thành công có ảnh camera (dữ liệu LeRobot)** → tinh chỉnh VLA (GR00T) → mô phỏng Isaac → robot thật. SONIC lo chân + giữ thăng bằng. Track 1/2/3 chỉ là phương tiện. Phần cứng dự kiến về tuần sau 25/12.
+- [ ] **G0 — tay bay tự do làm được bài từ video** (Track 3, đang train): ep37 nhấc thìa được, ep28 úp nồi được. Chấm chung một mẫu: 10 bài train lại 0,423 → 0,430, chưa tăng đáng kể.
+- [x] G0b — kiểm tầm với (`track3/g1_reach.py`, 25/12): đủ tầm để làm tiếp.
+- [x] **G1 — ghép G1 + Sharpa** (25/12, thư mục `g1/`): URDF 58 khớp cùng cấu trúc khuôn GR00T `vega_sharpa_joint` của NVIDIA; phát lại ep28, ep37 trong giới hạn khớp, tay không chạm thân, cẳng tay chạm bàn ≤ 3 % frame. Tấm đỡ tay dày 2 cm là giả định, phải thay bằng số đo thật.
+- [ ] **G2 — policy thầy trên G1 + Sharpa** (ep28 trước): policy thầy được dùng vị trí vật thật trong mô phỏng vì nó chỉ để sinh dữ liệu. Xong khi: ≥ 80 % lượt chạy từ đầu tới cuối vật đi theo mẫu (< 5 cm). **25/12:** ep28 đạt 89–91 % ở mức < 10 cm, 54 % ở mức < 5 cm mọi lúc; nồi 1 kg hoặc ma sát 0,6 thì rơi → p2 train thêm với khối lượng + ma sát ngẫu nhiên: trung bình 6 điều kiện 37 → 54 %, nồi 1 kg vẫn 32 %, nhưng không còn lượt nào < 5 cm mọi lúc. Đang chạy ep37 cùng cách.
+- [ ] **G3 — sinh dữ liệu**: chạy song song với vị trí vật, khối lượng, ma sát đổi ngẫu nhiên; chỉ giữ lượt thành công; ảnh camera đầu (D435 có sẵn trên G1) + 2 camera cổ tay; ghi LeRobot 20 Hz, trạng thái 58 + hành động 58. Lưu luôn **độ sâu + thông số camera** của mọi lượt để sau này thử được cả VLA dùng ảnh (GR00T) lẫn VLA dùng point cloud (UniDex) trên cùng dữ liệu. Xong khi: ≥ 100 lượt đạt cho 1 bài, bộ kiểm của `groot_finetune` không báo lỗi.
+- [ ] **G4 — train GR00T** (user chốt 25/12: làm SAU khi xong các việc đang chạy: G1–G3, Track 3, sửa khoảng cách + PEN + giật Track 1).
+  - Ưu tiên **GR00T 2**: NVIDIA đã train sẵn với tay Sharpa và G1, chấm trên robot hai tay Sharpa 22 khớp; tinh chỉnh LoRA 30 phút trên **một RTX 5090** (= lab_3), 5 lượt mẫu/bài đạt 95 %. Tới 25/12 mã và trọng số chưa tải được (trang NVIDIA ghi "tháng 12") → kiểm lại repo Isaac-GR00T định kỳ.
+  - Dự phòng: GR00T N1.7 (đã có, khuôn Sharpa 58 khớp sẵn), nhưng khuyên GPU ≥ 40 GB để tinh chỉnh.
+  - Chấm khép kín trong Isaac, tách bài đã thấy / chưa thấy.
+- [ ] **G5 — thêm SONIC**: thả khoá chân + eo, đo SONIC có đứng vững khi mỗi cổ tay đeo thêm 1,25 kg; hành động đổi thành 64 số của SONIC + 44 khớp ngón.
+- [ ] **G6 — robot thật** (G1 + Sharpa + camera). Board Renesas X5H: chỉ hợp phần mạng nhỏ hoặc VLA rút gọn; GR00T chạy trên máy có GPU NVIDIA.
+
 ## Context
 
 Folder `/home/hans/v2d` hiện **trống**. "V2D" = **NVIDIA Video to Data Challenge** (CoRL 2026): biến video người thao tác đồ vật thành dữ liệu/kỹ năng robot. 3 track:

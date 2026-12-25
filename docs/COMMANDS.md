@@ -631,6 +631,21 @@ bash server/ssh_lab3.sh "nvidia-smi"              # (laptop) chạy lệnh trên
 ```bash
 # So 5 thư mục kết quả theo từng episode (SR rồi AUC), ghi best_of.json
 python3 track3/compare_results.py outputs/track3/submission   # thêm tên thư mục làm đối số để so cả results_fixz_s7/_s13
+# Tay chạm vật (25/12, lab_3, ở ~/v2d): thử cách tính độ sâu tay trên bài public có mocap → sửa 20 bài chấm (recon_grip.npz, 13 giây) → đo lực kẹp của tay robot mẫu → train
+m3/.venv/bin/python -W ignore track3/hand_depth_test.py public
+OMP_NUM_THREADS=1 m3/.venv/bin/python -W ignore track3/hand_contact_fix.py
+m3/.venv/bin/python -W ignore track3/grip_check.py tmp/rg/cu tmp/rg/snap   # tham chiếu từng bài: retarget_multi.py --recon … --out tmp/rg/snap<ep> --declare-fps 20 --tip-snap 0.03
+RECON_NAME=recon_grip.npz RT_EXTRA="--tip-snap 0.03" SEQP=t3g RES=$PWD/outputs/track3/submission/results_grip TWO_STAGE=1 MAXJ=4 MAX_TRAIN=4 WAIT_FLAG= EPS="37 33 6 28" nohup setsid bash t3_eval_train.sh > outputs/track3/eval_train_grip.log 2>&1 < /dev/null &
+m3/.venv/bin/python track3/lift_check.py   # [lab_3] robot có thật sự nhấc vật không, lệch khỏi mẫu lúc nào (đọc results_best/)
+m3/.venv/bin/python track3/robot_compare.py 37 t3z37 t3g37 outputs/track3/grip/ep37_robot.mp4   # [lab_3] video robot sau train: trước | sau, cùng góc nhìn, phát chậm 0.5x (~30 giây)
+video_to_data/robotic_grounding/flash_chord/.venv/bin/python track3/obj_pen_check.py recon_grip.npz   # [lab_3] hai vật trong mẫu có xuyên nhau không, theo đúng khối va chạm của mô phỏng (CPU, ~100 giây)
+m3/.venv/bin/python -W ignore track3/inhand_check.py recon_grip.npz   # [lab_3] vật có xoay/trượt trong lòng tay ở động tác mẫu không (dấu hiệu pose vật dựng sai; CPU, vài giây)
+ROLL=-90 m3/.venv/bin/python -W ignore track3/g1_reach.py tmp/rg/snap28/ tmp/rg2/snap37/   # [lab_3] tay G1 có với tới động tác mẫu không (ROLL = góc gắn tay Sharpa cố định; CPU, 20 bài ~15 giây)
+# Thìa bị lật 180° quanh cán (25/12): sửa mặt → chỉnh độ cao → sửa tay → recon_grip2.npz (cả chuỗi < 1 phút, CPU)
+E="3 5 6 15 16 32 33 35 36 37"; m3/.venv/bin/python track3/spoon_side_fix.py recon.npz recon_side0.npz $E
+m3/.venv/bin/python track3/recon_fix_z.py $E --src recon_side0.npz --dst recon_sidez.npz && m3/.venv/bin/python -W ignore track3/hand_contact_fix.py recon_sidez.npz recon_grip2.npz $E
+m3/.venv/bin/python track3/spoon_side_view.py 35 tmp/thia35.jpg 20 recon_grip2.npz   # nhìn kiểm: cục đánh dấu của mô hình phải trùng cục trên ảnh
+# train: lệnh ở trên với RECON_NAME=recon_grip2.npz SEQP=t3h RES=…/results_side EPS="33 35 37 3 6 5 36 15"; các bài không có thìa dùng recon_grip.npz (SEQP=t3g)
 # Gom bản tốt nhất mỗi episode vào results_best/
 cd outputs/track3/submission && mkdir -p results_best && python3 -c "import json,shutil,glob;[shutil.copy2(f,'results_best/') for e,d in json.load(open('best_of.json')).items() for f in glob.glob(f'{d}/episode_{int(e):06d}.*')]"
 # [lab_3] đóng gói bản tốt nhất với link commit thật → tách file riêng cho bảng CD-O (cần data/track_3_mesh_sample_submission.parquet = sample_submission.parquet tải từ trang Kaggle track3-cd-o)
@@ -733,4 +748,63 @@ python -m venv <tmp>/kg && <tmp>/kg/Scripts/python -m pip install kaggle pip-sys
 for m in cd-h cd-o acc-h acc-o pen; do <tmp>/kg/Scripts/kaggle competitions submit -c v2d-challenge-track1-$m -f outputs/m3/track1_submission_v13_final.parquet -m "v13"; done
 # video của mình | vật CARI4D
 .venv/bin/python track1_submit/formhoi_video.py --run outputs/formhoi/ep107_moge --gt data/formhoi_t1/gt/episode_000107.json --var "cua minh:mhr_fit_s3d_sm9.npz:object_track_s3d_full.npz" --var "vat CARI4D (mesh GT):mhr_fit_s3d_sm9.npz:track_c4d_gt_obj.npz:object_c4d_gt.glb" -o outputs/formhoi/ep107_c4d.mp4
+```
+
+Track 1 v14: bước CUỐI cho mọi file nộp (giảm giật + tách tay khỏi vật), chạy ở lab_3 `~/v2d/m3`, chỉ CPU. Đổi độ sâu xong thì chạy lại, trước khi nộp nhớ đổi `code_commit_url`.
+```bash
+source .venv/bin/activate; pip install --target outputs/t1pen/site numba          # cài numba riêng (1 lần), không đụng .venv
+export CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 NUMBA_NUM_THREADS=1 PYTHONPATH=outputs/t1pen/site:$HOME/v2d/server
+python ../server/t1_pen_apply.py --in outputs/track1_submission_v13_final.parquet --out outputs/track1_submission_v14_pen.parquet --jobs 8   # ~15 phút, 8 nhân
+python ../server/t1_pen_floor.py                                                   # PEN và gia tốc của dữ liệu thật = mức thấp nhất hợp lý
+python ../server/t1_pen_video.py --ep 22 --start 100 --max 200 --slow 0.5 --old outputs/track1_submission_v13_final.parquet --new outputs/track1_submission_v14_pen.parquet -o outputs/t1pen/video/ep22_v13_v14.mp4   # video trước/sau
+```
+
+## G1 + Sharpa — từ động tác mẫu Track 3 sang robot thật (lab_3, ~/v2d)
+```bash
+m3/.venv/bin/python g1/make_urdf.py --lean 0          # ghép G1 (chân + eo khoá) + 2 tay Sharpa → 1 URDF 58 khớp; ADAPTER trong file = bề dày tấm đỡ tay
+F=video_to_data/robotic_grounding/flash_chord/src/flash_chord
+cp g1/g1_sharpa.py $F/embodiments/; cp g1/g1_sharpa.yaml $F/configs/embodiment/; cp g1/g1_sharpa_flash_sac.yaml $F/configs/experiment/   # đăng ký robot mới với FlashCHORD
+m3/.venv/bin/python g1/make_ref.py search tmp/rg/snap* tmp/rg2/snap*   # chọn 1 chiều cao bàn + độ nghiêng thân chung cho mọi bài (kết quả: 0.85 m, thẳng người)
+m3/.venv/bin/python g1/make_ref.py make outputs/phone_demo/t3g28/task g1ep28 outputs/g1/ep28 --table 0.85   # mẫu tay bay → 58 khớp G1 (chọn chỗ đứng, giải khớp mượt, né bàn và thân) + báo cáo
+m3/.venv/bin/python g1/check_ref.py outputs/g1/ep28 outputs/g1/ep37     # kiểm giới hạn khớp, tốc độ, chạm bàn, chạm thân
+cd video_to_data/robotic_grounding/flash_chord; . .venv/bin/activate    # phát lại trong mô phỏng, quay video (replay=kinematic: chỉ động tác; replay=physical: có va chạm, vật có trợ lực)
+PYGLET_HEADLESS=1 PYOPENGL_PLATFORM=egl python scripts/debug/replay.py "task.parquet='$HOME/v2d/outputs/g1/ep28/processed/sequence_id=g1ep28/robot_name=g1_sharpa'" task.motion_speed=1.0 replay=kinematic collision=kinematic action=residual_joint_position embodiment=g1_sharpa markers.enabled=false viewer.backend=mp4 viewer.headless=true viewer.num_frames=550 viewer.output_path=$HOME/v2d/outputs/g1/ep28_kin.mp4 "viewer.camera_position=[1.5,-1.3,1.75]" "viewer.camera_target=[0.3,0.0,0.95]"
+cd ~/v2d; EP=ep28 nohup setsid bash g1_train.sh > outputs/g1/ep28_train.log 2>&1 &    # (server/g1_train.sh) train policy thầy 20M bước, phát chậm 0.5 → tự chấm + quay outputs/g1/ep28_p1.mp4
+EP=ep28 STEP=eval bash g1_train.sh                                                        # chỉ chấm + quay lại từ checkpoint mới nhất
+(. video_to_data/robotic_grounding/flash_chord/.venv/bin/activate; python g1/robust_eval.py ep28 white_pot --mass 0.3 0.6 1.0 --mu 1.0 0.6)   # cùng policy, chấm với nồi nặng hơn / trơn hơn (khối lượng thật của vật chưa biết)
+EP=ep28 TAG=p2 INIT=outputs/g1/ep28/policy_p1/state_19999744.safetensors STEPS=40000000 DR_MASS=0.2,1.0 DR_MU=0.5,1.2 WAIT_MIB=17000 nohup setsid bash g1_train.sh > outputs/g1/ep28_p2.log 2>&1 &   # train tiếp với khối lượng + ma sát ngẫu nhiên (g1/run_dr.py), chỉ bắt đầu khi GPU trống ≥ 17 GB
+python g1/robust_eval.py ep28 white_pot --tag p2 --mass 0.3 0.6 1.0 --mu 1.0 0.6      # (flash_chord/.venv) chấm bản p2 cùng 6 điều kiện
+python g1/compare_video.py ep28 p1 p2 0.6 0.6 438                                     # (flash_chord/.venv) video trước/sau, cùng khối lượng + ma sát, mỗi bên một lượt
+EP=ep37 DR_MASS=0.05,0.4 nohup setsid bash g1_two_stage.sh > outputs/g1/ep37_two.log 2>&1 &   # (server/g1_two_stage.sh) bài khác: p1 rồi p2 tự nối nhau
+```
+
+## Track 3 — công thức mới 25/12 (lab_3, ~/v2d): từ recon tới so sánh, theo thứ tự
+```bash
+m3/.venv/bin/python -W ignore track3/spoon_side_fix.py                                   # chọn đúng mặt thìa (recon → recon_side0)
+m3/.venv/bin/python track3/recon_fix_z.py 3 5 6 15 16 32 33 35 36 37 --src recon_side0.npz --dst recon_sidez.npz   # sửa độ cao
+m3/.venv/bin/python -W ignore track3/hand_contact_fix.py recon_sidez.npz recon_grip2.npz 3 5 6 15 16 32 33 35 36 37 # tay chạm vật (bài không có thìa: recon_fixz → recon_grip)
+m3/.venv/bin/python -W ignore track3/grip_side_fix.py recon_buoc3.npz recon_grip3.npz    # ngón cái đúng phía của vật (recon_buoc3 = bản sau bước tay chạm vật)
+m3/.venv/bin/python -W ignore track3/float_check.py                                      # tìm vật lơ lửng mà không ai cầm
+bash server/t3_fp_rereg.sh eval 8 19 30; bash server/t3_rebuild_ref.sh rr_eval_ep 8 19 30 # FoundationPose bắt lại vật bị mất, rồi dựng lại mẫu
+echo 3 > outputs/.t3_max_train                                                           # trần số bài Track 3 train cùng lúc
+nohup setsid bash server/t3_final_queue.sh > outputs/track3/eval_train_final.log 2>&1 < /dev/null &   # train so công thức mới / cũ, cùng seed
+m3/.venv/bin/python -W ignore track3/score_common_ref.py results_best results_grip results_final       # chấm mọi bộ bằng CÙNG một mẫu (dùng số này để so)
+cd m3 && .venv/bin/python ../server/t1_decompose.py; .venv/bin/python ../server/t1_floor_test.py       # Track 1: tách nguồn sai số; thử chân chạm sàn
+```
+
+## Train Track 3 trên lab_1 (RTX 4090) và mô hình sửa khoảng cách Track 1
+```bash
+bash server/lab1_unpack.sh                                                            # [lab_1] giải nén gói script + recon từ lab_3, đổi đường dẫn, sao lưu bản cũ
+HOLD= EPS="38 16 28 14" nohup setsid nice -n 5 bash server/t3_final_queue.sh > outputs/track3/eval_train_final.log 2>&1 < /dev/null &   # [lab_1] train lần lượt từng bài
+nohup setsid bash server/lab1_watch.sh > outputs/track3/lab1_watch.log 2>&1 < /dev/null &   # [lab_1] VRAM trống < 4 GB thì tự dừng bài của mình
+bash server/lab1_pull.sh "t3f:results_final:38 t3f:results_final:16 t3f:results_final:28 t3f:results_final:14 t3h:results_side:35 t3h:results_side:37"   # [laptop] chép bài xong từ lab_1 về lab_3 (tiền tố:thư mục:bài); chỉ bài results_final mới bỏ khoá
+nohup setsid nice -n 5 bash server/t3_old20.sh > outputs/track3/eval_train_t3o.log 2>&1 < /dev/null &   # [lab_1] train nốt 13 bài bằng công thức cũ → submission/results_old20 (đủ 20 bài một công thức)
+bash server/lab1_pull.sh "$(for e in 6 15 36 3 5 32 8 19 30 1 10 20 25; do printf "t3o:results_old20:%s " $e; done)"   # [laptop] chép từng bài xong về lab_3
+STRIDE=4 bash server/t1_body_views.sh 2000 2226   # [lab_3] Track 1: trích thân người 227 góc nhìn FORM-HOI (train + val) để học sửa khoảng cách
+(cd ~/v2d/m3; PYTHONPATH=../tmp/skl .venv/bin/python -W ignore ../server/t1_depth_train.py cv)    # kiểm chéo trên tập train
+(cd ~/v2d/m3; PYTHONPATH=../tmp/skl .venv/bin/python -W ignore ../server/t1_depth_train.py val)   # chấm val đúng một lần theo luật đã ghi
+cd ~/v2d && m3/.venv/bin/python server/t1_split.py && m3/.venv/bin/python server/t1_form_get.py 60   # [lab_3] chốt chia tập → tải chọn lọc FORM-HOI
+cd ~/v2d/m3 && seq 100 122 | xargs -P 5 -I{} .venv/bin/python -W ignore ../server/t1_depth_extract.py {}   # trích số liệu độ sâu từng clip
+.venv/bin/python -W ignore ../server/t1_depth_fit.py c4d; PYTHONPATH=../tmp/skl .venv/bin/python -W ignore ../server/t1_depth_rel.py   # cận trên, cách đơn giản, đường cong học
+.venv/bin/python ../server/t1_views_list.py; cd ~/v2d && bash server/t1_body_views.sh 2000 2226        # danh sách 239 góc nhìn; bước GPU chỉ chạy khi Track 3 xong
 ```

@@ -7,11 +7,13 @@ Mỗi mục: làm gì → kết quả → bài học. Lệnh chạy: `COMMANDS.m
 | Phần | Kết quả tốt nhất | Tình trạng |
 |---|---|---|
 | Track 1: video → người + vật 3D | Kaggle v13 (25/12): thân 15.63 cm, vật **20.66 cm** (NVIDIA 15.6 / 23.2) | vật đã qua baseline; nộp muộn, không xếp hạng |
+| Track 1 v14: giảm giật vật + tay lún vào vật (chưa nộp) | 14 clip GT: ACC-O 0,653 → 0,074, PEN 0,0019 → 0,0002; CD-H 9,64 → 9,73 | chờ user duyệt |
 | Track 1 chấm tại chỗ (FORM-HOI, 16 clip) | thân 8.4 cm, vật 22.7 cm; không so được với Kaggle | dùng để thử ý tưởng |
 | Track 1, chọn vật mới + CARI4D tìm lại mọi frame (14 clip CARI4D chưa học) | vật 12.1 cm, cách của mình 19.4, thắng 11/14 | cần kiểm trên clip chưa từng thấy |
-| Track 3: robot tay Sharpa, 20 bài chấm | Kaggle (25/12): AUC **0.430**, SP-SR 0.30, MP-SR 0.05, MPPE 12.8 cm | đã nộp lần đầu; dưới trung vị bảng (AUC 0.541) |
+| Track 3: robot tay Sharpa, 20 bài chấm | Kaggle (25/12): AUC **0.430**, SP-SR 0.30, MP-SR 0.05, MPPE 12.8 cm | đã nộp lần đầu; dưới trung vị bảng (AUC 0.481, tải lại 25/12, 50 đội) |
 | Demo A: video điện thoại → robot | 73.2 % trên clip tự quay | xong bản thử |
 | Track 2: robot G1 | 0 % (chỉ train khoảng 6 % ngân sách) | dừng |
+| **G1 + Sharpa (mục tiêu cuối)**, bài úp nồi ep28 | 89–91 % lượt đạt (vật lệch < 10 cm); nồi 0,3 kg, phát chậm 2 lần | p2 (train với khối lượng, ma sát ngẫu nhiên): trung bình 6 điều kiện 37 → 54 %; nồi 1 kg vẫn chỉ 32 % |
 | Chạy trên CPU / board | policy 0.1 ms/bước, độ sâu 7.5 hình/giây | chờ board R-Car X5H |
 
 ## 2. Track 1 hoạt động thế nào
@@ -50,6 +52,7 @@ Khâu 5: tại pixel có người, `ratio = median(z mặt trước thân / z Mo
 | 22/12 | Đo lỗi sau từng khâu CARI4D | FoundationPose mất vật, không tìm lại | Tìm khâu hỏng trước khi train |
 | 23/12 | FoundationPose tìm lại vật mọi frame, 7 clip | vật 20.2 (của mình) → 12.0 cm, thắng 5/7 | Sửa đúng khâu hỏng thì không cần train |
 | 23/12 | Khâu chọn vật mới (dò nhiều frame, phải có lúc sát người) | đúng vật 20/23 → 23/23 clip; 3 clip hỏng từ hơn 4 m còn 6–12 cm (kèm CARI4D tìm lại) | Mask sai thì mọi khâu sau đều hỏng: kiểm mask trước |
+| 25/12 | Policy đầu tiên cho G1 + Sharpa (ep28, 20M bước, 2 giờ 29 phút) | 89–91 % lượt đạt | Chấm thêm với vật nặng và trơn hơn: đạt ở đúng một điều kiện chưa phải là dùng được |
 
 ## 4. Quy tắc làm thí nghiệm
 
@@ -159,3 +162,105 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 - Track 3, bản tốt nhất mỗi bài theo điểm tự chấm: AUC **0.430** (tự chấm 0.467), SP-SR 0.30 (0.35), MP-SR 0.05 (0.05), MPPE 12.8 cm (15.5), RPE 11.8 cm (13.7). CD-O 0.095 cm (đầu bảng 0.207) KHÔNG phải thành tích dựng vật: 10/11 loại vật dùng mesh quét public của NVIDIA (chốt 18/11), chỉ thìa gỗ tự dựng; phải nói rõ khi báo cáo.
 - Điểm thật gần điểm tự chấm → phần lớn sai số là robot không bám được quỹ đạo tham chiếu, không phải tham chiếu dựng sai (khâu dựng đạt AUC 0.903 trên 7 bài có đáp án, nhưng không bài nào có thìa). Nặng nhất là thìa gỗ: 10 bài, lệch hướng 24–106°, chỉ ep37 rõ ràng dưới 40°.
 - Bẫy: bảng CD-O của Track 3 cần file riêng 294,912 dòng; nộp file chung bị lỗi số dòng (không có điểm). Tách bằng `track3/make_cdo_file.py`.
+
+### 25/12 — Track 3: robot thường không nhấc được vật
+- `track3/lift_check.py` so độ cao vật thật với mẫu. Trong 31 vật mà mẫu có nhấc quá 3 cm: 6 vật được nhấc cùng mẫu ≥ 80% thời gian, 7 vật được một phần, **18 vật gần như không** (< 10%). Thìa gỗ: 7/10 bài không nhấc theo mẫu.
+- Bẫy: ep37 được tính SP-SR = 1 (tự chấm) dù thìa không rời bàn; ngưỡng trung bình 10 cm không bắt buộc phải nhấc. Đừng dùng SP-SR để nói robot làm được việc.
+- Hướng tiếp: xem tay lúc nắm vật ở ep37, 6; phân biệt mẫu tay không chạm vật với policy không học được cú nhấc.
+
+### 25/12 01:40 — Track 3: vì sao robot không nhấc được, và cách sửa (đang train thử)
+- Nguyên nhân: độ sâu tay lấy trung vị trên 21 khớp, nhưng khớp bị che lại đọc trúng mu bàn tay → tay dựng gần camera hơn thật. Cả 31 vật đều cần đẩy tay ra xa (trung vị ~3 cm). Sau đó phóng tay ×1.2 lại đẩy ngón cái ra xa vật thêm.
+- Sửa: `hand_contact_fix.py` (phân vị 80 vì che khuất chỉ làm gần hơn; lúc vật được nhấc thì trượt tay dọc tia nhìn cho chạm vật) + `retarget_multi.py --tip-snap 0.03`. Cách p80 chọn trên bài public có mocap: tay lệch trung bình 4.2 → 2.7 cm.
+- Kết quả trên động tác mẫu 20 bài (`grip_check.py`): ngón cái cách vật 4.0 → 1.1 cm; tỉ lệ thời gian kẹp hai phía 9 → **54 %**. Chổi ở ep19, 30 chưa sửa được.
+- Đang train ep37, 33, 6, 28 (chốt trước, cùng seed và số bước với `results_fixz`) → `results_grip`. Chỉ tính là cải thiện nếu `lift_check.py` cho thấy robot nhấc được.
+- Bài học: hình chiếu khớp video không có nghĩa là đúng 3D; phải nhìn ngang và đo khoảng cách tay–vật trước khi train.
+
+### 25/12 06:05 — Track 3: sửa tay giúp bài nhấc một vật, chưa giúp bài nhấc hai vật
+- Cùng seed, số bước; chỉ đổi động tác mẫu. AUC tự chấm: ep37 0.678 → **0.887**, ep28 0.718 → **0.916**, ep6 0.455 → 0.419, ep33 0.159 → 0.118. Thời gian vật đi theo mẫu (< 5 cm): thìa ep37 0 → **97 %**, nồi ep28 49 → **99 %**, thìa ep6 0 → 28 % (nhấc rồi rơi), ep33 vẫn 0 %.
+- Loại trừ: hai vật trong mẫu chỉ xuyên nhau ≤ 1.7 cm (`obj_pen_check.py`); ep6/33 hỏng ngay ở chặng phát chậm → robot chưa học được cú nắm, không phải do tốc độ.
+- Đang chạy: 6 bài một vật (16 35 36 15 14 38) → `results_grip`; sau đó tự chạy ep6, 33 với chặng chậm dài gấp 3 → `results_grip_long`.
+- Bẫy đo: "nhấc > 3 cm" bị lừa khi thìa rơi vắt trên miệng nồi (ep6 96 %) → dùng cột THEO% của `lift_check.py`. Bẫy video: viewer tự chạy lại khi vật lệch → `robot_compare.py` vá cấu hình giống evaluator.
+
+### 25/12 11:30 — Track 3: 4 bài một vật đầu tiên, kết quả không đều
+- AUC tự chấm, cùng seed (bản cũ → mới): ep15 0.520 → **0.751**, ep16 0.688 → 0.676, ep35 0.269 → 0.175, ep36 0.139 → 0.169 (bản cũ tốt nhất 0.178). Tính cả ep37, 28, 6, 33: 3 bài tốt hẳn, 5 bài không. Đoán "bài một vật sẽ tốt lên" là **sai**.
+- Dấu hiệu mới (`inhand_check.py`): trong mẫu, thìa xoay quanh trục dài ngay trong lòng tay. ep37 (thành công) p90 23°; ep3, 5, 6, 32, 33, 35, 36 (yếu) 84–166°. Mới là tương quan (ep15 76° vẫn tốt lên), chưa biết người xoay thật hay pose vật dựng sai.
+- Tiếp: chiếu thìa lên video gốc ep33, 35 để phân biệt; ep14, 38 đang train nốt, rồi ep6, 33 bản tập dài.
+
+### 25/12 11:36 — Track 3: thìa dựng bị lật 180° quanh cán (lỗi khâu tìm vật), đã sửa, đang train lại
+- Chiếu thìa lên video (`spoon_side_view.py`): 9/10 bài thìa có đoạn sai mặt (trừ ep16). Lỗi do FoundationPose không phân biệt hai mặt thìa dẹt; bản vá tháng 11 "chọn liên tục theo thời gian" khiến mẫu tự xoay thìa 180° trong tay. Đây có thể là lý do bài thìa yếu cả trên Kaggle.
+- Sửa `spoon_side_fix.py`: tìm góc lăn sao cho 2 cục đánh dấu đế đen trùng chỗ tối trên ảnh + Viterbi, một luật chung. Chọn tham số trên 6 bài: 67/67 frame đọc mắt; kiểm trên 4 bài khác: 74/80, cả 6 lỗi ở ep32 (chưa sửa được, để ngoài). Đo riêng bằng tay: thìa xoay trong tay ep33 62 → 20°, ep35 70 → 17°.
+- Thứ tự đúng: lật mặt → `recon_fix_z.py` → `hand_contact_fix.py` → `recon_grip2.npz`. Đã bỏ thí nghiệm "tập dài gấp 3" của ep6/33 vì nó dùng mẫu sai.
+- Đang train 33 35 37 3 6 5 36 15 → `results_side`. Bài học: IoU viền không thấy được lỗi lật vật dẹt; phải tô hai mặt khác màu rồi nhìn.
+
+### 25/12 — Mục tiêu cuối: 1 video → G1 + tay Sharpa; kiểm tầm với
+- User chốt: video → G1 + Sharpa trong Isaac → board Renesas → robot thật. Lộ trình G0–G5 ở đầu `PLAN.md`.
+- `track3/g1_reach.py` (IK 7 khớp mỗi tay, G1 đứng yên, chọn chỗ đứng cho từng bài): một góc gắn tay −90° cho mọi bài → với tới 84 % frame, 88 % khi đang cầm (sai < 2 cm và < 15°). Kém nhất lúc cầm: ep20 47 %, ep36 68 %, ep1 và ep28 71 %.
+- Bài học: policy hiện tại điều khiển cổ tay bay tự do, không chép thẳng sang G1 được; phải train lại với cánh tay. NVIDIA có sẵn mẫu Vega + Sharpa để làm theo.
+
+### 25/12 12:10 — Ghép G1 + tay Sharpa (bước G1), đổi lộ trình sang sinh dữ liệu cho VLA
+- User chốt: pipeline phục vụ thu dữ liệu cho VLA, dùng GR00T + SONIC. Robot ghép 58 khớp (14 tay + 44 ngón) giống hệt khuôn GR00T `vega_sharpa_joint` có sẵn của NVIDIA nên dùng lại được. Cách gắn tay −90° mình dò ra trùng cách NVIDIA gắn Sharpa lên Vega.
+- `g1/make_urdf.py` + `make_ref.py` + `check_ref.py`: một chiều cao bàn 0,85 m, đứng thẳng cho mọi bài → 20 bài với tới 88 % frame, 87 % khi cầm. ep28/ep37 sau khi né bàn: 91 % / 95 % khi cầm, lệch giữa 0,2 cm, tay nhanh nhất ~10 rad/s (giới hạn 22–37).
+- Lỗi tìm ra: tay lúc nghỉ trong mẫu nằm **dưới mặt bàn 7–11 cm** (tay bay không bị phạt nên trước giờ không thấy) → nâng tay ở frame không cầm. Cổ tay G1 riêng việc đỡ bàn tay đã tốn 2,2 / 5 N·m → nâng bằng một tay tối đa khoảng 1,3 kg.
+
+### 25/12 12:40 — Track 3: chấm mọi bản bằng CÙNG một mẫu (`score_common_ref.py`) — đính chính số cũ
+- Vì sao: AUC trước đây tính theo mẫu riêng của từng bản, nên bản bám theo thìa lật vẫn điểm cao. Chấm chung: bộ đã nộp 0,425 (Kaggle 0,430) → tin được.
+- **Đính chính** các mục 25/12 phía trên: ep37 0,675 → 0,712 (không phải 0,678 → 0,887), ep15 0,565 → 0,682, ep28 0,877 → 0,873 (không tăng). Trung bình 10 bài đã train lại: 0,423 → 0,430, gần như đi ngang.
+- Bài học: đổi mẫu thì phải chấm bằng một mẫu chung, nếu không là tự khen mình.
+
+### 25/12 12:40 — Track 3: ngón cái và các ngón khác bị đặt ngược phía của vật
+- MediaPipe đoán sai chiều sâu ngón (nặng ở ep19, 25, 30, 38). `grip_side_fix.py` dùng mask che khuất để biết ngón nào trước vật: tín hiệu độc lập đúng 78 → 88 %; clip công khai ep40 tay trái 60 → 81 %, tay phải chỉ 17 → 20 %.
+- Khâu chuyển sang tay robot xoá mất phần sửa → thêm `--snap-human --snap-depth=-0.004`; trên 12 bài không dùng để chọn, đúng thứ tự ngón 33 → 40 %. Sửa kèm: thìa ep32 đúng phía 15/35 → 31/35 (tham số chọn sau khi xem ep32), chổi ep19/30 ngón cái 6,8/6,5 → 0,4 cm.
+- Đang train so sánh 7 bài cùng seed (38 16 28 14 33 35 37). Luật viết trước: trung bình 7 bài cao hơn thì cả 20 bài dùng công thức mới, ngược lại cả 20 dùng công thức cũ.
+
+### 25/12 12:40 — Track 1: tách nguồn sai số trên 14 clip FORM-HOI (`t1_decompose.py`)
+- Thay chiều sâu vật bằng đáp án: vật 12,1 → 6,6 cm; thay chiều sâu người: thân 9,6 → 5,3 cm (mức tốt nhất có thể đạt). Ép chân chạm sàn chỉ được 0,2–0,5 cm, không dùng.
+- Bài học: sai số chính là chiều sâu tuyệt đối, không phải mesh hay hướng xoay. User duyệt 25/12: train mô hình sửa chiều sâu từ FORM-HOI sau khi Track 3 train xong; chia tập và thử cách đơn giản (1 hệ số chung) trước.
+
+### 25/12 13:00 — Track 3: chia bài sang lab_1 (RTX 4090)
+- lab_3 chạy 4 bài cùng lúc nên mỗi bài chỉ ~2.300 bước/giây; lab_1 chạy 1 bài được ~9.400. Chuyển 38 16 28 14 (công thức mới) sang lab_1, lab_3 giữ 33 35 37.
+- Kiểm trước khi tin: mã nguồn trùng md5, chuyển động mẫu ep38 trên hai máy trùng 21/21 cột. Luôn chừa ≥ 4 GB, `lab1_watch.sh` tự dừng bài của mình.
+- Bài học: ghi máy train từng bài (tệp `.may`); chênh < 0,03 AUC coi là chưa kết luận.
+
+### 25/12 13:25 — Track 1: sai khoảng cách có học được không (FORM-HOI, CPU)
+- Chốt chia tập trước khi đo: 12 clip kiểm tra, 10 clip chỉnh, không trùng người và loại vật. Đề căn ở frame 0 nên phải học độ lệch so với frame đầu.
+- Biết trước hằng số đúng của từng clip gần như không giúp; biết phần **trôi chậm trong clip** thì CD-H 9,64 → 7,12, CD-O 12,06 → 8,49 (cận trên).
+- Mô hình nhỏ thử trên người chưa thấy: CD-H 9,35 → 9,25, CD-O 12,06 → 11,86, có clip kém đi 3,5 cm → ít dữ liệu quá. Phần giải thích được tăng 0,17 (4 clip) → 0,30 (19 clip), còn tăng.
+- Đã tải chọn lọc 6,3 GB để có 239 góc nhìn; train GPU khi Track 3 xong. FORM-HOI là CC BY 4.0: được train, phải ghi nguồn và khai là dữ liệu ngoài khi nộp.
+
+### 25/12 14:00 — Nhường ≥ 10 GB VRAM trên lab_3 cho team
+- Dừng 2 bài Track 3 của mình (ep35, ep37, recipe cũ, ~75–80 % bước 1); giữ ep33 (gần xong bước 1) và G1 ep28. Trống 0,8 → 14,9 GB.
+- `t3_gate_policy.sh`: `MARGIN` 2000 → 10500, trần 2 bài → bài mới chỉ chạy khi trống ≥ 17,5 GB, nên luôn còn ≥ 10 GB cho team. Bài chờ chuyển sang lab_1.
+- ep35/37 train lại từ đầu trên lab_1 (luật so sánh cần đủ 7 bài); trạng thái cũ còn ở `outputs/track3/stopped_1400/`. Bài học: job đang chờ GPU tự chạy khi có chỗ trống (FoundationPose lấn còn 8 GB trong 1–2 phút) → đổi mức chừa cho cả job đang chờ.
+- Công thức mới, bài đầu ep38: AUC 0,201 (cũ 0,246; đã nộp 0,316), nhấc 12,0 cm so với 3,6 cm; vẫn không bám đường mẫu. Một bài, chưa kết luận.
+
+### 25/12 15:00 — G1 + Sharpa: policy đầu tiên làm được bài úp nồi (ep28)
+- Làm: `g1_train.sh`, 512 robot, 20M bước, 6,2 GB. Kết quả 256 lượt, không trợ lực: 89,5 % theo bộ chấm NVIDIA (< 10 cm), AUC 0,910. Theo mức chặt < 5 cm **mọi lúc** chỉ 54 % → chưa đánh dấu xong G2.
+- Nồi 0,3 kg là số giả định nên chấm lại (`g1/robust_eval.py`). Ma sát 1,0: nồi 0,3 / 0,6 / 1,0 kg → 91 / 79 / 10 %. Ma sát 0,6: 30 / 10 / 0,4 %.
+- Sửa: `g1/run_dr.py` cho mỗi robot một khối lượng (0,2–1,0 kg) và ma sát (0,5–1,2), không sửa mã NVIDIA; đã kiểm bộ mô phỏng dùng đúng số từng robot. Policy hiện tại trong dải này: 48 %.
+- Chưa train tiếp (p2): lab_3 đang nhường team. Luật chọn chốt trước: nhận p2 nếu trung bình 6 điều kiện trên cao hơn p1 (36,8 %) và điều kiện gốc vẫn ≥ 80 %. Bài học: train tiếp phải giữ đúng 512 robot (thử 64 thì lỗi).
+
+### 25/12 19:15 — Track 3: công thức mới không hơn; G1 train tiếp (p2)
+- So 7 bài, chung một mẫu, AUC cũ / mới: ep14 0,567/0,555, ep16 0,675/0,685, ep28 0,873/0,578, ep33 0,149/0,142, ep35 0,135/0,247, ep37 0,611/0,627, ep38 0,246/0,201.
+- Trung bình 0,465 (cũ) và 0,434 (mới), chênh 0,032 > 0,03 → theo luật đã chốt, giữ công thức cũ. Bản đã nộp 0,452 trên cùng 7 bài, nên công thức cũ cũng chưa hơn rõ.
+- Chênh lệch gần như do một mình ep28. Bỏ ep28 thì công thức mới nhỉnh hơn (0,410 / 0,397) → chỉ kết luận được "không có bằng chứng công thức mới tốt hơn". Bài học: 7 bài, mỗi bài một seed thì chỉ thấy được khác biệt lớn.
+- lab_3 trống → chạy `ep28_p2` (train tiếp 20M bước, khối lượng + ma sát ngẫu nhiên), log `outputs/g1/ep28_p2.log`.
+
+### 25/12 19:30 — Track 3: train nốt 13 bài; Track 1: trích dữ liệu sửa khoảng cách
+- Track 3 (lab_1, vào `results_old20`): 13 bài công thức cũ (recon_buoc3 + `--tip-snap 0.03`), gồm cả ep6, 15, 36 vì bản có sẵn học theo thìa lật 180°.
+- Bắt lại vật bằng FoundationPose: AUC clip công khai 0,775 so với 0,781 → không dùng.
+- Track 1 (lab_3): trích thân 227 góc nhìn FORM-HOI (train + val), 1/4 số frame, tự nhường khi trống < 10,3 GB. Thử 25 góc nhìn: CD-H người chưa thấy 10,02 → 9,73, cận trên 8,31.
+- Luật ghi trước: chỉ nhận mô hình nếu CD-H trên val thấp hơn không sửa và thấp hơn 3 cách đơn giản; test chỉ mở một lần.
+- Bài học: job nhiều lệnh GPU nhỏ chậm khoảng 8 lần khi chạy chung với một bài train nặng.
+
+### 25/12 20:00 — Track 1 v14: giảm giật vật và tay lún vào vật (hậu xử lý CPU trên v13)
+- Vì ACC-O 0,725 (trung vị 0,074), PEN 0,0039 (0,0001). Làm: (1) làm mượt theo nhiễu tự đo từng đoạn, vật nằm yên giữ gần như đứng yên; (2) tách tay khỏi vật bằng độ dịch nhỏ, trơn cho vật + tay + khớp ngón.
+- 14 clip GT: ACC-O 0,653 → 0,074, ACC-H 0,479 → 0,217, PEN 0,0019 → 0,00018, CD-O 12,05 → 11,91, CD-H 9,64 → 9,73. Ước tính Kaggle: PEN ≈ 0,0002, ACC-O ≈ 0,08–0,10.
+- Chưa đạt: 7 clip kiểm tra CD-H +0,25 cm (giới hạn tự đặt 0,1), nhóm này đã chấm 4 lần nên không còn sạch; ep25 (ghế đẩu) còn PEN 0,005; chuyển động nhanh mất 3–5 % tốc độ.
+- Sàn dữ liệu thật: gia tốc vật 0,073, PEN 0,0001 → quanh mức này là hết chỗ giảm.
+- Bài học: mesh là vỏ rỗng nên phải coi vật là đặc khi đẩy; nhìn cả gia tốc lớn nhất, trung bình che mất cú nhảy 1 frame.
+
+### 25/12 20:15 — G1 + Sharpa ep28 p2: chịu vật nặng và trơn tốt hơn
+- Train tiếp 20M bước (52 phút), mỗi robot một khối lượng 0,2–1,0 kg và ma sát 0,5–1,2. % lượt đạt p1 → p2 (bộ chấm NVIDIA, 256 lượt):
+- Ma sát 1,0: nồi 0,3 / 0,6 / 1,0 kg = 91→90, 79→82, 10→32. Ma sát 0,6: 30→58, 10→50, 0,4→9. Trung bình 36,8 → 53,7 %, điều kiện gốc 90 % → nhận p2 theo luật chốt trước.
+- Giá phải trả: kém chính xác hơn, sai lệch nồi 1,6 → 2,5 cm; số lượt giữ < 5 cm mọi lúc 54 % → 0 %. G2 chưa xong theo tiêu chí đó.
+- Video cùng điều kiện: `g1/compare_video.py`. Đang chạy ep37 (thìa) cùng cách, 2 bước: `g1_two_stage.sh`, khối lượng 0,05–0,4 kg vì thìa nhẹ.
