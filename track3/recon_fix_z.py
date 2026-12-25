@@ -28,9 +28,10 @@ def low_z(path, pos, wxyz):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("eps", nargs="+")
     ap.add_argument("--float-thr", type=float, default=0.05, help="m: mọi vật cao hơn bàn hơn mức này ở frame 0 → cảnh lơ lửng")
+    ap.add_argument("--src", default="recon.npz"); ap.add_argument("--dst", default="recon_fixz.npz")
     a = ap.parse_args()
     for e in a.eps:
-        src = f"outputs/track3/eval_ep{e}/recon.npz"; r = dict(np.load(src, allow_pickle=True)); tz = float(r["table_z"])
+        src = f"outputs/track3/eval_ep{e}/{a.src}"; r = dict(np.load(src, allow_pickle=True)); tz = float(r["table_z"])
         P = r["obj_pos_all"].astype(float).copy(); Q = r["obj_wxyz_all"]; paths = r["mesh_paths_all"]
         gap0 = [low_z(paths[k], P[:1, k], Q[:1, k])[0] - tz for k in range(P.shape[1])]
         msg = []
@@ -52,7 +53,7 @@ def main():
             if pen.max() > 0.002:
                 P[:, k, 2] += pen; msg.append(f"{r['objects'][k]} nhấc tối đa {pen.max() * 100:.1f} cm ({(pen > 0.002).mean() * 100:.0f}% frame)")
         r["obj_pos_all"] = P; r["obj_pos"] = P[:, int(r["main_index"])]
-        np.savez(src.replace("recon.npz", "recon_fixz.npz"), **r)
+        np.savez(src.replace(a.src, a.dst), **r)
         print(f"ep{e}: " + ("; ".join(msg) or "không đổi"), flush=True)
 
 

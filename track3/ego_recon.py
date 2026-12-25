@@ -49,6 +49,7 @@ HOST_PY = "/home/hoangpham/v2d/v2dhost/.venv/bin/python"
 RECON_DIR = "/home/hoangpham/v2d/video_to_data/reconstruction"
 FP_WEIGHTS = "/home/hoangpham/v2d/weights/foundationpose"
 DOCKER_TMP = Path("/home/hoangpham/v2d/tmp_docker")                           # /tmp cho container (ổ gốc server đầy)
+FP_IMAGE = os.environ.get("FP_IMAGE", "v2d_foundation_pose")                      # lab_3 (5090): image CARI4D v2d_cari4d:cu128base đã có sẵn FoundationPose
 TABLE_Z = 0.60                                                                  # chế độ không mocap: độ cao mặt bàn (mocap public ~0.60)
 SYM_AXIAL = {"beige_cup", "blue_cup"}; SYM_HALF = {"white_pot_lid"}
 SYM_FLIP = {"wooden_spoon"}                                                # FP lật 180° quanh trục chính khi đăng ký lại (thìa dẹt) → chọn liên tục
@@ -102,7 +103,7 @@ def log(*a):
     print(time.strftime("[%H:%M:%S]"), *a, flush=True)
 
 
-GPU_RESERVE_MB = 9500                                                           # user 18/11: luôn chừa ≥ 9.5 GB VRAM cho đồng đội
+GPU_RESERVE_MB = int(os.environ.get("GPU_RESERVE_MB", 9500))                                                           # user 18/11: luôn chừa ≥ 9.5 GB VRAM cho đồng đội
 
 
 def gpu_free_mb():
@@ -269,7 +270,7 @@ def run_fp(out, names, n, fps, rereg=None, res="640x480"):
             continue
         cmd = ["docker", "run", "--rm", "--runtime=nvidia", "--gpus", "all", "--user", f"{os.getuid()}:{os.getgid()}", "-e", "HOME=/tmp",
                "-e", "FOUNDATIONPOSE_WEIGHTS_DIR=/data/weights_dir/foundationpose", "-v", f"{d}:/data/video_path", "-v", f"{Path(FP_WEIGHTS).parent}:/data/weights_dir",
-               "-v", f"{DOCKER_TMP}:/tmp", "v2d_foundation_pose", "python", "-m", "v2d.foundation_pose.lib.run_video_to_poses",
+               "-v", f"{DOCKER_TMP}:/tmp", FP_IMAGE, "python", "-m", "v2d.foundation_pose.lib.run_video_to_poses",
                "--video_path", "/data/video_path/video.mp4", "--depth_folder", "/data/video_path/depth", "--masks_folder", "/data/video_path/masks",
                "--camera_intrinsics_path", "/data/video_path/intrinsics.json", "--mesh_path", "/data/video_path/mesh_fp.ply",
                "--weights_dir", "/data/weights_dir/foundationpose", "--poses_dir", "/data/video_path/poses", "--backend", "nvlabs_pytorch",

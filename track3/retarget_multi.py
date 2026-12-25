@@ -61,6 +61,20 @@ def inertia(mass, ext, ratio):
     return I, raw
 
 
+def snap_tips(tg, tip_idx, surfs, P, Q, hold, thr, depth=0.004, window=9, human=None):
+    """Phóng tay ×1.2 đẩy ngón cái ra xa vật → tham chiếu không có lực kẹp. Lúc cầm: đích đầu ngón = điểm gần nhất trên mặt vật, lún `depth`.
+    human [T, 5, 3]: đo điểm gần nhất từ đầu ngón NGƯỜI (chưa phóng) → ngón robot chạm đúng chỗ, đúng phía của vật như tay người (vật mỏng: đo từ tay đã phóng hay nhảy sang phía kia)."""
+    from scipy.signal import savgol_filter
+    tg = tg.copy(); tips = tg[:, tip_idx]; d = np.zeros_like(tips); lim = np.full(len(tip_idx), thr); lim[0] = 2 * thr          # tip_idx[0] = ngón cái
+    for k, sf in enumerate(surfs):
+        R = Rot.from_quat(Q[:, k], scalar_first=True).as_matrix(); loc = np.einsum("tji,tkj->tki", R, tips - P[:, k, None]); src = loc if human is None else np.einsum("tji,tkj->tki", R, human - P[:, k, None])
+        dist, i = sf.tree.query(src.reshape(-1, 3)); v = (sf.p[i] - depth * sf.n[i]).reshape(loc.shape) - loc
+        d += np.einsum("tij,tkj->tki", R, v) * ((dist.reshape(loc.shape[:2]) < lim) & hold[:, k, None])[..., None]
+    w = min(window, len(tg) - (1 - len(tg) % 2)); w -= 1 - w % 2
+    tg[:, tip_idx] = tips + (savgol_filter(d, w, 2, axis=0, mode="nearest") if w >= 5 else d)
+    return tg
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--recon", required=True); ap.add_argument("--seq", required=True); ap.add_argument("--out", required=True)
@@ -71,6 +85,9 @@ def main():
     ap.add_argument("--w-prev", type=float, default=0.02); ap.add_argument("--inertia-ratio", type=float, default=1.5)
     ap.add_argument("--retreat", type=float, default=0.2)
     ap.add_argument("--heavy-resting", type=float, default=0.0, help="khối lượng (kg) cho vật NẰM YÊN (dịch < 3 cm, xoay < 15° cả clip) — gần như đứng yên trong sim mà vẫn là body động (FlashCHORD chỉ nhận gốc FREE); 0 = tắt")
+    ap.add_argument("--snap-depth", type=float, default=0.004, help="m: đích đầu ngón lún vào mặt vật bao nhiêu (âm = đứng ngoài; đích là TRỤC ngón, bán kính ngón ~7 mm → vật mỏng nên ≤ 0)")
+    ap.add_argument("--snap-human", action="store_true", help="--tip-snap đo từ đầu ngón NGƯỜI thay vì đầu ngón đã phóng ×scale (giữ đúng phía của vật; dùng cùng track3/grip_side_fix.py)")
+    ap.add_argument("--tip-snap", type=float, default=0.0, help="m (vd 0.03; 0 = tắt): lúc đang cầm vật (hold_right/left của track3/hand_contact_fix.py) kéo đích đầu ngón robot cách vật dưới mức này (ngón cái: gấp đôi) tới mặt vật, lún 4 mm")
     ap.add_argument("--objects", nargs="*", help="chỉ giữ các vật này (mặc định: tất cả)")
     ap.add_argument("--declare-fps", type=float, default=0.0, help="ghi fps này vào parquet thay cho fps thật (Track 3 nộp bài: 20 = sim.fps, kèm task.motion_speed=1 → evaluator không lấy mẫu lại, bước i = frame video i)")
     ap.add_argument("--use-support-boxes", action="store_true", help="dùng support_boxes của recon (bệ đỡ cho bản 1 vật; nhiều vật thì vật đỡ đã có trong sim)")
@@ -107,6 +124,8 @@ def main():
     for s in rs.SIDES:
         h = rs.Hand(a.xml_dir, s); q = None; QQ, E = [], []
         tg = h.targets(kps[s], a.scale); pushed = 0
+        if a.tip_snap > 0 and f"hold_{s}" in rec:
+            tg = snap_tips(tg, tip_idx, surfs, P, Q, np.asarray(rec[f"hold_{s}"])[:, keep], a.tip_snap, depth=a.snap_depth, human=kps[s][:, [4, 8, 12, 16, 20]] if a.snap_human else None)
         if a.max_pen >= 0 and s in used:
             for k in range(K):
                 tg, pk = rs.limit_penetration(tg, tip_idx, surfs[k], P[:, k], Q[:, k], a.max_pen); pushed += pk

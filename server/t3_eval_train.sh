@@ -7,6 +7,7 @@
 #   TWO_STAGE=1 RETRAIN=1 MAXJ=3 WAIT_FLAG= EPS="6 32 …" bash t3_eval_train.sh   # 2 bước (chậm 20M → thời gian thực +10M), train lại ep chỉ có bản 1 bước
 #   SEQP=t3L RES=…/results_long FT_ITERS=39063 TWO_STAGE=1 MAXJ=1 WAIT_FLAG= EPS="36 14" bash t3_eval_train.sh   # bản bước 2 dài gấp đôi (+20M), thư mục riêng
 #   RECON_NAME=recon_fixz.npz SEQP=t3z RES=…/results_fixz TWO_STAGE=1 MAXJ=1 WAIT_FLAG= EPS="14 36 37" bash t3_eval_train.sh   # recon đã sửa độ cao (track3/recon_fix_z.py)
+#   RECON_NAME=recon_grip.npz RT_EXTRA="--tip-snap 0.03" SEQP=t3g RES=…/results_grip TWO_STAGE=1 … bash t3_eval_train.sh   # tay chạm vật (track3/hand_contact_fix.py)
 W=/home/hoangpham/v2d; cd $W; FCPY=$W/video_to_data/robotic_grounding/flash_chord/.venv/bin/python
 WAIT_FLAG=${WAIT_FLAG-$W/outputs/track3/eval_spoon_final.flag}   # rỗng = không chờ
 . $W/t3_gate.sh; . $W/gpu_lock.sh; MAXJ=${MAXJ:-1}; RES=${RES:-$W/outputs/track3/submission/results};   # RES=… ghi kết quả vào thư mục khác (so sánh trước khi thay) mkdir -p $RES
@@ -18,7 +19,7 @@ flag_ok() { [ -z "$WAIT_FLAG" ] || [ -f "$WAIT_FLAG" ]; }   # WAIT_FLAG rỗng =
 one() {   # retarget → train → eval (phone_demo, 512 world) → evaluator chính thức
   E=$1; S=${SEQP:-t3e}$E; L=outputs/phone_demo/$S.log; R=$W/outputs/track3/eval_ep$E/${RECON_NAME:-recon.npz}; MK=$W/outputs/phone_demo/.t3e$E.running
   trap "rm -f $MK" RETURN
-  MULTI=1 SEQ=$S RECON=$R RETARGET_ARGS="--declare-fps 20" bash phone_demo.sh retarget > $L 2>&1 || { echo "$(date +%T) ep$E: retarget LỖI"; return 1; }
+  MULTI=1 SEQ=$S RECON=$R RETARGET_ARGS="--declare-fps 20 ${RT_EXTRA:-}" bash phone_demo.sh retarget > $L 2>&1 || { echo "$(date +%T) ep$E: retarget LỖI"; return 1; }
   if [ -n "${TWO_STAGE:-}" ]; then   # 2 bước (t3m21f: AUC local 0.828 vs 0.474 khi 1 bước): phát chậm 0.5 20M giữ state → resume thời gian thực +10M
     rm -rf outputs/phone_demo/$S/policy
     SEQ=$S STEPS=${STEPS:-20000000} KEEP_STATE=1 TRAIN_ARGS="sim.njmax=1024 sim.nconmax=512 task.motion_speed=0.5" bash phone_demo.sh train >> $L 2>&1 \
