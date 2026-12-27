@@ -1,6 +1,7 @@
 """Track 1 — train mô hình sửa khoảng cách THÂN (độ lệch so với frame đầu) trên các góc nhìn FORM-HOI. Chạy ở ~/v2d/m3 (PYTHONPATH=../tmp/skl):
   .venv/bin/python -W ignore ../server/t1_depth_train.py cv       → kiểm chéo theo người trên tập train + đường cong học (không đọc val)
   .venv/bin/python -W ignore ../server/t1_depth_train.py val      → chọn mô hình bằng cv, rồi chấm val MỘT lần cùng các cách đơn giản
+  .venv/bin/python -W ignore ../server/t1_depth_train.py test     → sau khi val NHẬN: mô hình đóng băng (outputs/t1_depth/frozen_0500.json) chấm 12 clip test, một lần
 LUẬT (chốt 25/12 19:30, trước khi có số val): mô hình = loại có CD-H kiểm chéo thấp nhất; chỉ nhận nếu trên val CD-H trung bình thấp hơn 'không sửa' VÀ thấp hơn mọi cách đơn giản (1 hệ số chung, tuyến tính theo độ sâu, hệ số theo chiều cao người).
 Không nhận → báo và dừng, không mở tập test. Test (12 clip) chỉ chạy một lần, sau khi đã nhận."""
 import sys; mode = sys.argv[1] if len(sys.argv) > 1 else "cv"; sys.argv = [sys.argv[0], "body"]; sys.path.insert(0, "../server")
@@ -34,6 +35,11 @@ def simple(tr, d):                                                    # các cá
     return {"1 he so chung": np.full(n, np.mean(m)), "tuyen tinh theo do sau": a * L(d["zb"]) + b, "he so theo chieu cao nguoi": np.full(n, float(np.polyval(c, L(d["f_height"]))))}
 if __name__ == "__main__":
     ex = F.ProcessPoolExecutor(6); run = lambda DD, K: np.array(list(ex.map(F.job, [(d, k, None) for d, k in zip(DD, K)])))[:, 0]; ld = lambda ids: [Z.prep(F, e, "body") for e in ids if os.path.exists(f"outputs/t1_depth/ep{e}.npz")]
+    if mode == "test":
+        z = json.load(open("outputs/t1_depth/frozen_0500.json")); tr = ld(z["train"]); te = ld([e for e, r in roles.items() if r["role"] == "test"]); assert len(tr) == len(z["train"]) and len(te) == 12; b = run(te, [np.zeros(len(d["zb"])) for d in te])
+        line = lambda nm, c: print("%-28s CD-H %.2f (trung vi %.2f) tot hon %d/12, kem hon %d/12, te nhat %+.1f" % (nm, c.mean(), np.median(c), (c < b - .1).sum(), (c > b + .1).sum(), (c - b).max()), flush=True); print("TEST 12 clip, nguoi", sorted({d["person"] for d in te}), "| train", len(tr)); line("khong sua", b); line("can tren", run(te, [d["yb"] for d in te]))
+        for k in ("1 he so chung", "tuyen tinh theo do sau", "he so theo chieu cao nguoi"): line(k, run(te, [simple(tr, d)[k] for d in te]))
+        P = predict(z["kind"], tr, te); c = run(te, P); line("MO HINH " + z["kind"], c); g = b - c; print("giam TB %.2f, sai so chuan %.2f" % (g.mean(), g.std(ddof=1) / 12 ** .5)); print("tung clip:", " ".join("%d(%s,%s):%.1f>%.1f" % (d["E"], d["person"], d["obj"], x, y) for d, x, y in zip(te, b, c))); print("TEST_DONE"); sys.exit()
     tr = ld(list(range(100, 123)) + [e for e, r in roles.items() if r["role"] in ("A", "B1", "B2")]); per = sorted({d["person"] for d in tr}); zero = lambda DD: [np.zeros(len(d["zb"])) for d in DD]; b = run(tr, zero(tr)); print("train", len(tr), "goc nhin,", len(per), "nguoi | khong sua CD-H %.2f | can tren (dung do lech so voi frame dau) %.2f" % (b.mean(), run(tr, [d["yb"] for d in tr]).mean()), flush=True)
     def cv(kind, frac=1., seed=0):
         P = [None] * len(tr); rng = np.random.default_rng(seed)

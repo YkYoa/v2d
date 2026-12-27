@@ -298,3 +298,32 @@ Nên tự viết: bộ chấm, khâu 5, script đo từng khâu. Dùng sẵn: Mo
 
 ### 26/12 02:05 — Hẹn dừng mọi bài train lúc 06:00 (user yêu cầu)
 - `server/stop_at.sh 06:00` chạy trên cả lab_3 và lab_1, laptop tắt vẫn dừng. Track 3 (13 bài) dự kiến 08:00 nên sẽ dở dang, phần còn lại chạy tiếp khi user cho phép.
+
+### 26/12 03:00 — G1 ep37: c4 không nhận, dừng hướng lọc cổ tay, giữ p2; chuyển sang ep6
+- c4 trung bình 10 điều kiện 26,7 % (p2 37,0, p3 35,8, c3 29,2). c4 giữ nguyên đoạn tiến tới nắm mà vẫn nắm kém → lời giải thích "lọc làm nhoè đoạn nắm" ở mục 02:00 là **sai**.
+- Điểm chung: cả p3, c3, c4 (đều train tiếp từ p2) kém đi khi thìa nặng ≥ 0,2–0,3 kg → nghi chính việc train kéo dài, chưa kiểm. Hướng thử sau: nhiều seed p1 → p2, hoặc giảm tốc độ học ở bước sau.
+- Chọn bài kế theo luật: G1 với tới nhiều nhất lúc cầm và qua `settle_check.py`. ep6 90 %, ep16 86 %, ep5 83 %, ep3 78 %, ep38 76 %; 8 bài dưới 65 % → chỗ đứng cố định không hợp mọi bài.
+- Đang chạy ep6 (nồi + thìa), 2 bước như ep37, khối lượng 0,05–0,4 kg.
+
+### 26/12 04:55 — G1 ep6 (nồi + thìa): chấm 0 %, nhưng robot có nhấc được cả hai vật
+- 2 bước như ep37, 512 thế giới, khối lượng 0,05–0,4 kg. Bộ chấm NVIDIA đòi cả hai vật đúng suốt lượt: 0/256. Tách riêng (0,1 và 0,3 kg, ma sát 1,0): nhấc > 10 cm nồi 75–81 %, thìa 96–97 %; còn đúng chỗ tới cuối đoạn nhấc 85–90 % và 71–75 %.
+- Hỏng ở 2 chỗ: lúc nhấc + giữ 42–52 % (quanh bước 155), và sau khi đặt 44–55 % (quanh bước 432–441: hai tay rút ra kéo theo vật, giống ep37).
+- Đoán "mẫu nồi vọt 7 cm là nhiễu" là **sai**: video cho thấy người thật sự nhấc và lắc nồi. Phải xem video trước khi gọi là nhiễu.
+- `g1/grip_slip.py` (mới): cổ tay trôi bao nhiêu so với vật ĐANG nắm. Nồi, chổi ~1 cm; thìa, cốc phần lớn 3–9 cm và xoay 20–60°. Nhưng tương quan với điểm Track 3 yếu (23 cặp, Spearman −0,23, p = 0,29) → là lỗi dựng tay có thật, chưa chứng minh là nguyên nhân điểm thấp.
+- 04:50 chạy lại bước 2 của ep37 với seed khác (`p2s1`) để đo may rủi giữa hai lần train; không dùng để chọn bản đẹp hơn.
+
+### 26/12 05:45 — G1 ep37: chỉ đổi seed, điểm 37,0 → 50,2 %; các so sánh p3/c3/c4 trước đó chưa đủ căn cứ
+- Lặp lại đúng bước 2 (từ cùng p1, cùng điều kiện, 20M bước, seed 43 thay 42, `p2s1`): trung bình 10 điều kiện **50,2 %** (p2 37,0); chỉ tính vị trí < 10 cm 62,0 % (p2 53,4). Ma sát 1,0: 87 / 88 / 85 / 62 / 25 % theo 0,05–0,4 kg; ma sát 0,6: 60 / 48 / 27 / 17 / 2 %.
+- Thìa 0,1 kg, ma sát 1,0: hỏng sau khi đặt 22 → 7 %, hỏng lúc giữ 14 → 5 %, dù mẫu không đổi. Vậy đường tay nhiễu trong mẫu không bắt buộc gây lỗi này.
+- Hai lần train giống hệt chênh 13 điểm, lớn hơn mọi chênh lệch đã dùng để loại p3 (−1), c3 (−8), c4 (−10). Kết luận "p3, c3, c4 kém hơn" và nghi vấn "train kéo dài làm hỏng" phải **rút lại thành chưa biết**.
+- Con số trung thực cho cách train này là trung bình hai seed: 43,6 %. Đây là may rủi, không phải cải tiến phương pháp.
+- Bài học: từ giờ so sánh hai cách train phải có ≥ 3 seed mỗi bên. Track 3 cũng chỉ 1 seed mỗi bài → chênh từng bài (ví dụ ep1 0,73 → 0,29) chưa kết luận được.
+
+### 26/12 06:01 — Đã dừng mọi bài GPU đúng 06:00 trên cả hai máy
+- lab_3 trống 32 GB, lab_1 trống 17 GB (phần còn lại là của người khác). Cờ `outputs/.stop_gpu` đang bật; chỉ chạy lại khi user cho phép.
+- Track 3 ep10 bị cắt dở, ep20 và ep25 chưa chạy → `results_old20` dừng ở 17/20 bài.
+
+### 27/12 11:25 — Track 1: mô hình sửa khoảng cách đạt cả tập test; chạy lại GPU trên lab_3
+- 12 clip test, 4 người chưa thấy lúc train, mở một lần bằng mô hình đã đóng băng: CD-H 9,96 → **9,09** (giảm 0,87, sai số chuẩn 0,41), tốt hơn ở 9/12 clip; cận trên 7,62; ba cách đơn giản đều kém hơn không sửa (10,2–10,7). Kém đi nhiều nhất: 2229 step_ladder +2,3.
+- lab_3 chạy song song: Track 3 ep10, 20, 25 rồi ep1 seed 43 (`tmp/t3_rest.sh`); G1 lọc cổ tay với không lọc, 3 seed mỗi bên (`server/g1_seeds.sh`), cùng từ p1. lab_1 chỉ trống 8,6 GB nên không dùng.
+- Luật chốt trước: nhận bản lọc cổ tay (ep37d) nếu trung bình 3 seed cao hơn bản không lọc quá 2 lần sai số chuẩn của hiệu; còn lại giữ bản không lọc.

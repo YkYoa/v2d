@@ -785,8 +785,9 @@ python g1/robust_eval.py ep37 wooden_spoon --tag p2 --mass 0.05 0.1 0.2 0.3 0.4 
 python g1/compare_video.py ep37 p1 p2 0.1 1.0 296                                     # (flash_chord/.venv) video bước 1 | bước 2
 EP=ep37 TAG=p3 INIT=outputs/g1/ep37/policy_p2/state_40000000.safetensors STEPS=60000000 DR_MASS=0.05,0.4 DR_MU=0.5,1.2 WAIT_MIB=17000 nohup setsid bash g1_train.sh > outputs/g1/ep37_p3.log 2>&1 &   # train tiếp bước 3 (~52 phút)
 python g1/fail_phase.py ep37 wooden_spoon p2 0.1 1.0                                  # (flash_chord/.venv) hỏng lúc nhấc, lúc giữ hay sau khi đặt; vì lệch vị trí hay hướng
-CALM=1 m3/.venv/bin/python g1/make_ref.py make outputs/phone_demo/t3r37/task g1ep37d outputs/g1/ep37d --table 0.85   # mẫu có đường cổ tay lọc nhiễu lúc không cầm (đang thử)
-EP=ep37d TAG=c4 INIT=outputs/g1/ep37/policy_p2/state_40000000.safetensors STEPS=60000000 DR_MASS=0.05,0.4 DR_MU=0.5,1.2 WAIT_MIB=17000 nohup setsid bash g1_train.sh > outputs/g1/ep37d_c4.log 2>&1 &   # train c4 từ p2 trên mẫu đó
+EP=ep6 DR_MASS=0.05,0.4 nohup setsid bash g1_two_stage.sh > outputs/g1/ep6_two.log 2>&1 &    # bài kế (nồi + thìa); mẫu tay: retarget_multi.py với recon_rest.npz → t3r6 → make_ref.py, như ep37
+m3/.venv/bin/python g1/grip_slip.py outputs/phone_demo/t3r*                         # (CPU) cổ tay trong mẫu trôi bao nhiêu so với vật đang nắm; > 3 cm là đáng nghi
+JOBS="ep37:1 ep37:2 ep37d:0 ep37d:1 ep37d:2" OBJ=wooden_spoon P1=ep37 nohup setsid bash server/g1_seeds.sh > outputs/g1/seeds.log 2>&1 < /dev/null &   # so hai cách train bằng nhiều seed (1 seed chênh tới 13 điểm nên không tin được); ep37d = mẫu làm bằng CALM=1
 python g1/fail_when.py ep37 p2                                                        # (flash_chord/.venv) policy hỏng từ frame nào, vật lệch bao nhiêu theo thời gian
 ```
 

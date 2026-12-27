@@ -9,10 +9,11 @@ from concurrent.futures import ProcessPoolExecutor
 from scipy.spatial.transform import Rotation as Rt
 from scipy.ndimage import maximum_filter1d, gaussian_filter1d, median_filter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from g1_kin import Robot, Arm, SIDES
-CALM = os.environ.get("CALM", "0") == "1"                                 # CALM=1: lọc cổ tay lúc không cầm (calm_hand)
+CALM = os.environ.get("CALM", "0") == "1"                                 # CALM=1: lọc cổ tay lúc không cầm (calm_hand). Đã thử trên ep37 (26/12), KHÔNG tốt hơn → mặc định tắt
 DIG = ("thumb", "index", "middle", "ring", "pinky"); wx = lambda q: np.asarray(q)[..., [1, 2, 3, 0]]; xw = lambda q: np.asarray(q)[..., [3, 0, 1, 2]]
 SAMPLE = os.path.expanduser("~/v2d/video_to_data/robotic_grounding/source/robotic_grounding/robotic_grounding/assets/human_motion_data/ego_recon/processed/sequence_id=tissue_box_simple/robot_name=vega_sharpa/data.parquet")
 
+loc = lambda p: str(p).replace("/data2/huyhoang/v2d", os.path.expanduser("~/v2d"))              # bài train ở lab_1 còn giữ đường dẫn cũ
 def nest(v):                                                             # mảng lồng nhau của pandas → numpy
     a = np.asarray(v)
     while a.dtype == object: a = np.stack([np.stack(list(x)) if np.asarray(x).dtype == object else np.asarray(x) for x in a]) if len(a) else a.astype(float)
@@ -74,7 +75,7 @@ def make(a):
     name = a.name; out = f"{a.out}/processed"; dst = f"{out}/sequence_id={name}/robot_name=g1_sharpa"; os.makedirs(dst, exist_ok=True); os.makedirs(f"{a.out}/reconstructed_stage", exist_ok=True)
     row = dict(schema_version="motion_v1", motion_kind="single_robot", source_dataset="ego_recon", raw_motion_file=d["raw_motion_file"], fps=float(d["fps"]), coord_frame="robot_base_z_up", robot_joint_names=names, robot_root_position=np.zeros((n, 3)).tolist(), robot_root_wxyz=np.tile([1., 0, 0, 0], (n, 1)).tolist(), robot_joint_positions=JP.tolist(),
         ee_link_names=ee, ee_pose_w=np.stack([pose(l) for l in ee], 1).tolist(), hand_sides=list(SIDES), hand_frame_names=[DP[s] for s in SIDES], hand_frames_w=[np.stack([pose(l) for l in DP[s]], 1).tolist() for s in SIDES], hand_finger_joint_names=[fing[s] for s in SIDES], hand_finger_joints=[np.stack([Qj[m] for m in fing[s]], 1).tolist() for s in SIDES],
-        object_name=d["object_name"], safe_object_name=d["safe_object_name"], object_body_names=d["object_body_names"], safe_object_body_names=d["safe_object_body_names"], object_mesh_paths=d["object_mesh_paths"], object_urdf_paths=d["object_urdf_paths"], object_mesh_radius=d["object_mesh_radius"], object_articulation=[0.] * n,
+        object_name=d["object_name"], safe_object_name=d["safe_object_name"], object_body_names=d["object_body_names"], safe_object_body_names=d["safe_object_body_names"], object_mesh_paths=[loc(x) for x in d["object_mesh_paths"]], object_urdf_paths=[loc(x) for x in d["object_urdf_paths"]], object_mesh_radius=d["object_mesh_radius"], object_articulation=[0.] * n,
         object_root_position=op[:, 0].tolist(), object_root_axis_angle=Rt.from_quat(wx(oq[:, 0])).as_rotvec().tolist(), object_body_position=op.tolist(), object_body_wxyz=oq.tolist(), hand_contact_link_names=[], hand_link_contact_positions=[[], []], hand_link_contact_normals=[[], []], hand_object_contact_positions=con("positions", 1), hand_object_contact_normals=con("normals", 0),
         hand_object_contact_part_ids=[np.asarray(d[f"mano_{s}_object_contact_part_ids"]).astype(int).tolist() for s in SIDES], hand_contact_active=[(np.asarray(d[f"mano_{s}_object_contact_part_ids"]) > 0).any(1).astype(float).tolist() for s in SIDES], source_kind=d.get("source_kind") or "", source_payload=b"", source_joint_names=[])
     sch = pq.ParquetFile(SAMPLE).schema_arrow; sch = pa.schema([x for x in sch if x.name not in ("sequence_id", "robot_name")]); pq.write_table(pa.Table.from_pylist([row], schema=sch), f"{dst}/data.parquet")
